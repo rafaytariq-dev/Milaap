@@ -298,7 +298,8 @@ async def test_migrations_downgrade_and_upgrade_on_test_branch() -> None:
 
     current = run_alembic("current")
     assert current.returncode == 0, current.stderr
-    assert "0001 (head)" in current.stdout
+    # Whatever the newest revision is, the branch must be on it.
+    assert "(head)" in current.stdout
 
 
 def test_alembic_refuses_pooled_url() -> None:

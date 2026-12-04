@@ -1,14 +1,64 @@
 """Application settings, loaded from environment variables and an optional ``.env`` file."""
 
+import base64
+import binascii
+import secrets
+from collections.abc import Callable
 from functools import lru_cache
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 AppEnv = Literal["development", "test", "production"]
 LlmProvider = Literal["gemini", "ollama", "scripted"]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+
+# Values copied from documentation or examples. A secret equal to one of these (ignoring case)
+# is treated as missing, so a half-configured deployment fails at startup instead of running
+# with a guessable key.
+_PLACEHOLDER_SECRETS = frozenset(
+    {
+        "",
+        "change-me",
+        "changeme",
+        "change_me",
+        "secret",
+        "placeholder",
+        "replace-me",
+        "your-secret",
+        "your-secret-here",
+        "xxx",
+        "test",
+        "dev",
+    }
+)
+_MIN_SECRET_LENGTH = 32
+
+
+def _is_placeholder(value: str) -> bool:
+    stripped = value.strip()
+    lowered = stripped.lower()
+    return (
+        lowered in _PLACEHOLDER_SECRETS
+        or lowered.startswith(("change", "your-", "your_", "<"))
+        or len(set(stripped)) <= 2
+    )
+
+
+def _is_fernet_key(value: str) -> bool:
+    try:
+        return len(base64.urlsafe_b64decode(value.encode("ascii"))) == 32
+    except (binascii.Error, ValueError, UnicodeEncodeError):
+        return False
+
+
+def _generate_fernet_key() -> str:
+    return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+
+
+def _generate_token() -> str:
+    return secrets.token_urlsafe(48)
 
 
 class Settings(BaseSettings):
@@ -44,6 +94,13 @@ class Settings(BaseSettings):
     sms_webhook_secret: SecretStr = SecretStr("")
     sms_test_page_enabled: bool = False
 
+    # Kernel: authentication, encryption at rest and retention.
+    jwt_secret: SecretStr = SecretStr("")
+    jwt_expire_minutes: int = Field(default=480, gt=0)
+    data_encryption_key: SecretStr = SecretStr("")
+    phone_hash_key: SecretStr = SecretStr("")
+    record_retention_days: int = Field(default=90, gt=0)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_cors_origins(cls, value: object) -> object:
@@ -55,6 +112,37 @@ class Settings(BaseSettings):
     @classmethod
     def _upper_log_level(cls, value: object) -> object:
         return value.upper() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def _require_kernel_secrets(self) -> Self:
+        """Refuse to start without real secrets; under `test`, generate throwaway ones."""
+        generators: dict[str, Callable[[], str]] = {
+            "jwt_secret": _generate_token,
+            "data_encryption_key": _generate_fernet_key,
+            "phone_hash_key": _generate_token,
+        }
+        problems: list[str] = []
+        for name, generate in generators.items():
+            value = getattr(self, name).get_secret_value()
+            if _is_placeholder(value):
+                if self.app_env == "test":
+                    setattr(self, name, SecretStr(generate()))
+                    continue
+                problems.append(f"{name.upper()} is missing or is a placeholder value.")
+            elif name == "data_encryption_key":
+                if not _is_fernet_key(value):
+                    problems.append(
+                        "DATA_ENCRYPTION_KEY is not a valid Fernet key (32 url-safe base64 bytes)."
+                    )
+            elif len(value) < _MIN_SECRET_LENGTH:
+                problems.append(f"{name.upper()} must be at least {_MIN_SECRET_LENGTH} characters.")
+        if problems:
+            raise ValueError(
+                "Milaap cannot start: "
+                + " ".join(problems)
+                + " Generate values as described in backend/.env.example."
+            )
+        return self
 
     @property
     def llm_configured(self) -> bool:

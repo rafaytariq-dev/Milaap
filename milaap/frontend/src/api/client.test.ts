@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, apiRequest } from './client';
+import { getToken, onSessionExpired, setToken } from '../auth/token-store';
+import { ApiError, apiRequest, apiRequestPage, toQueryString } from './client';
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -117,5 +118,81 @@ describe('apiRequest', () => {
     stubFetch(() => Promise.reject(abort));
 
     await expect(apiRequest('/health')).rejects.toBe(abort);
+  });
+});
+
+describe('apiRequest with the token store', () => {
+  it('sends the stored token automatically', async () => {
+    setToken('stored-jwt');
+    const fetchMock = stubFetch(() => Promise.resolve(jsonResponse({ data: {} })));
+
+    await apiRequest('/auth/me');
+
+    const [, init] = fetchMock.mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer stored-jwt');
+  });
+
+  it('clears the token and announces expiry on a 401', async () => {
+    setToken('stale-jwt');
+    const listener = vi.fn();
+    const unsubscribe = onSessionExpired(listener);
+    stubFetch(() =>
+      Promise.resolve(
+        jsonResponse({ error: { code: 'not_authenticated', message: 'Sign in.' } }, 401),
+      ),
+    );
+
+    const error = await captureError(apiRequest('/camps'));
+
+    expect(error.code).toBe('not_authenticated');
+    expect(getToken()).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it('does not treat a failed login as an expired session', async () => {
+    setToken('existing-jwt');
+    const listener = vi.fn();
+    const unsubscribe = onSessionExpired(listener);
+    stubFetch(() =>
+      Promise.resolve(
+        jsonResponse({ error: { code: 'invalid_credentials', message: 'Wrong.' } }, 401),
+      ),
+    );
+
+    await captureError(apiRequest('/auth/login', { method: 'POST', body: {} }));
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(getToken()).toBe('existing-jwt');
+    unsubscribe();
+  });
+});
+
+describe('apiRequestPage', () => {
+  it('returns data and meta', async () => {
+    stubFetch(() =>
+      Promise.resolve(
+        jsonResponse({ data: [{ id: 1 }], meta: { page: 2, page_size: 1, total: 5 } }),
+      ),
+    );
+    await expect(apiRequestPage('/users?page=2')).resolves.toEqual({
+      data: [{ id: 1 }],
+      meta: { page: 2, page_size: 1, total: 5 },
+    });
+  });
+
+  it('rejects a response without meta', async () => {
+    stubFetch(() => Promise.resolve(jsonResponse({ data: [] })));
+    const error = await captureError(apiRequestPage('/users'));
+    expect(error.code).toBe('invalid_response');
+  });
+});
+
+describe('toQueryString', () => {
+  it('keeps defined, non-empty values only', () => {
+    expect(
+      toQueryString({ q: 'ali khan', page: 2, is_minor: true, camp_id: '', x: undefined }),
+    ).toBe('?q=ali+khan&page=2&is_minor=true');
+    expect(toQueryString({ q: null })).toBe('');
   });
 });
