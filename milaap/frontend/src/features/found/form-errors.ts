@@ -31,9 +31,13 @@ export function applyServerErrors<T extends FieldValues>(
   for (const detail of fieldDetails(error.details)) {
     const top = detail.field.split('.')[0] ?? '';
     if (fields.includes(top)) {
-      setError(detail.field as Path<T>, { type: 'server', message: detail.message }, {
-        shouldFocus: !placed,
-      });
+      setError(
+        detail.field as Path<T>,
+        { type: 'server', message: detail.message },
+        {
+          shouldFocus: !placed,
+        },
+      );
       placed = true;
     }
   }

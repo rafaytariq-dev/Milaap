@@ -1,6 +1,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, apiRequestPage, toQueryString } from '../../api/client';
-import type { Camp, CampInput, StaffUser, UserCreateInput, UserFilters, UserUpdateInput } from './types';
+import type {
+  Camp,
+  CampInput,
+  StaffUser,
+  UserCreateInput,
+  UserFilters,
+  UserUpdateInput,
+} from './types';
 
 export const campKeys = { all: ['camps'] as const };
 

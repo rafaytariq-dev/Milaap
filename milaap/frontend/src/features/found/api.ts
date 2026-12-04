@@ -24,10 +24,9 @@ export function useFoundPersons(filters: FoundPersonFilters) {
   return useQuery({
     queryKey: foundKeys.list(filters),
     queryFn: ({ signal }) =>
-      apiRequestPage<FoundPersonSummary>(
-        `/found-persons${toQueryString({ ...filters })}`,
-        { signal },
-      ),
+      apiRequestPage<FoundPersonSummary>(`/found-persons${toQueryString({ ...filters })}`, {
+        signal,
+      }),
     placeholderData: keepPreviousData,
   });
 }

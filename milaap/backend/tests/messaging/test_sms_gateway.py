@@ -25,6 +25,7 @@ WEBHOOK_SECRET = "hook-secret"
 
 def settings() -> Settings:
     return Settings(
+        app_env="test",
         database_url=SecretStr("postgresql://localhost/milaap"),
         sms_gateway_url="http://phone.test:8080",
         sms_gateway_username="sms",

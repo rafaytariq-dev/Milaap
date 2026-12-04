@@ -9,8 +9,7 @@ import type { FoundPersonCreate, PersonFieldsInput } from './types';
 export const ADULT_AGE = 18;
 export const MAX_FACTS = 10;
 
-const optionalText = (max: number) =>
-  z.string().trim().max(max, `Use at most ${max} characters.`);
+const optionalText = (max: number) => z.string().trim().max(max, `Use at most ${max} characters.`);
 
 export const personSchema = z
   .object({
@@ -45,7 +44,11 @@ export const personSchema = z
 export type PersonFormValues = z.infer<typeof personSchema>;
 
 export const factSchema = z.object({
-  topic: z.string().trim().min(1, 'Choose or type a topic.').max(120, 'Use at most 120 characters.'),
+  topic: z
+    .string()
+    .trim()
+    .min(1, 'Choose or type a topic.')
+    .max(120, 'Use at most 120 characters.'),
   answer: z.string().trim().min(1, 'Enter the answer.').max(80, 'Use at most 80 characters.'),
 });
 

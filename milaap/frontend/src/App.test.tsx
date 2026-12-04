@@ -1,17 +1,14 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { Health } from './api/health';
 import type { FeatureRoute } from './features/registry';
-import { mockFetch, ok, renderApp, testUsers } from './test/render';
+import { mockFetch, ok, page, renderApp, testUsers } from './test/render';
 
-const healthy: Health = {
-  status: 'ok',
-  version: '0.1.0',
-  environment: 'test',
-  database: { ok: true, latency_ms: 3, error: null },
-  llm: { provider: 'scripted', model: null, configured: true, fallback_model: 'qwen2.5:3b' },
-  sms_gateway: { configured: false, test_page_enabled: false },
-};
+function mockDesk() {
+  mockFetch({
+    'GET /cases/summary': () => ok({ by_status: {}, created_today: 0 }),
+    'GET /cases': () => page([]),
+  });
+}
 
 describe('App routing', () => {
   it('sends a signed-out visitor to login with the page they wanted', async () => {
@@ -19,24 +16,22 @@ describe('App routing', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('shows the welcome page with system status to a signed-in user', async () => {
-    mockFetch({ 'GET /health': () => ok(healthy) });
+  it('shows the live case desk to a signed-in user', async () => {
+    mockDesk();
     renderApp({ route: '/', user: testUsers.coordinator });
 
-    expect(
-      await screen.findByRole('heading', { name: 'Welcome, Kamran Coordinator' }),
-    ).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'API healthy' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Desk' })).toBeInTheDocument();
+    expect(screen.getByText('New reports (0)')).toBeInTheDocument();
   });
 
   it('shows the not-found page inside the shell, with a link home', async () => {
-    mockFetch({ 'GET /health': () => ok(healthy) });
+    mockDesk();
     const { events } = renderApp({ route: '/no/such/page' });
 
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
     expect(screen.getAllByRole('navigation', { name: 'Main' }).length).toBeGreaterThan(0);
     await events.click(screen.getByRole('link', { name: 'Back to the start page' }));
-    expect(await screen.findByRole('heading', { name: /^Welcome,/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Desk' })).toBeInTheDocument();
   });
 
   it('wraps routes that declare roles in RequireRole', async () => {

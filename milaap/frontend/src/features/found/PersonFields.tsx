@@ -50,7 +50,12 @@ export function PersonFields({ register, errors, nameUnknown, ageKnown }: Person
           />
         )}
       </div>
-      <SelectField label="Sex" options={SEX_OPTIONS} error={errors.sex?.message} {...register('sex')} />
+      <SelectField
+        label="Sex"
+        options={SEX_OPTIONS}
+        error={errors.sex?.message}
+        {...register('sex')}
+      />
       <TextField
         label="Stated village or mohalla"
         autoComplete="off"

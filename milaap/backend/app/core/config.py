@@ -3,6 +3,7 @@
 import base64
 import binascii
 import secrets
+import socket
 from collections.abc import Callable
 from functools import lru_cache
 from typing import Annotated, Literal, Self
@@ -101,6 +102,13 @@ class Settings(BaseSettings):
     phone_hash_key: SecretStr = SecretStr("")
     record_retention_days: int = Field(default=90, gt=0)
 
+    # Iteration 3: SMS delivery and durable background jobs.
+    sms_sender: Literal["gateway", "test"] = "test"
+    worker_enabled: bool = True
+    worker_poll_seconds: float = Field(default=1.0, gt=0)
+    worker_id: str = Field(default_factory=socket.gethostname)
+    job_max_attempts: int = Field(default=5, ge=1)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_cors_origins(cls, value: object) -> object:
@@ -112,6 +120,11 @@ class Settings(BaseSettings):
     @classmethod
     def _upper_log_level(cls, value: object) -> object:
         return value.upper() if isinstance(value, str) else value
+
+    @field_validator("worker_id", mode="before")
+    @classmethod
+    def _default_worker_id(cls, value: object) -> object:
+        return socket.gethostname() if value is None or value == "" else value
 
     @model_validator(mode="after")
     def _require_kernel_secrets(self) -> Self:
