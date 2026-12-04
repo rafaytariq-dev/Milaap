@@ -24,8 +24,24 @@ There is no Neon `test` branch yet. Tests run against a separate database, `mila
 branch: create `test` from `main` in the Neon console, paste its direct URL into
 `TEST_DATABASE_URL`, and run `pytest -q` (the suite migrates it automatically).
 
+## Shared kernel (before Iterations 2 and 3)
+
+- [x] Dependencies: `pyjwt`, `argon2-cffi`, `cryptography`, `pytest-cov`; `zod`,
+  `react-hook-form`, `@hookform/resolvers`, `@vitest/coverage-v8` (both lockfiles committed)
+- [x] Settings for JWT, encryption, phone hashing and retention, refusing placeholder secrets
+- [x] `security.py`, `deps.py` (`get_current_user`, `require_roles`), `record_audit`
+- [x] Migration `0002_kernel` (enums, `camps`, `users`, `audit_log`); Neon `main` migrated
+- [x] `/auth/login`, `/auth/me`, `GET /camps`; CLI `scripts.create_user`
+- [x] Router, model and frontend-route auto-discovery
+- [x] Frontend auth, guards, app shell, UI kit, feature registry, test helpers
+- [x] `docs/CONTRACT.md`
+- [ ] Neon branches `dev-a`, `test-a`, `dev-b`, `test-b` created from `main` (Neon console)
+
 ## API integration checklist
 
 | Endpoint | Backend | Frontend | Tested end to end |
 | --- | --- | --- | --- |
 | `GET /api/v1/health` | Done | Done (`SystemStatus`) | Yes: Playwright + manual, healthy and degraded |
+| `POST /api/v1/auth/login` | Done | Done (`LoginPage`) | Yes: Playwright (success, wrong password) |
+| `GET /api/v1/auth/me` | Done | Done (`AuthProvider`) | Backend + unit tests (stored token loads the user) |
+| `GET /api/v1/camps` | Done | Used from Iteration 2 | Backend tests |

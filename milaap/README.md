@@ -7,9 +7,11 @@ a **Verification Agent** asks the family a private question built from facts onl
 knows; and a camp **coordinator** approves or rejects each match before the system sends the
 reunification SMS. Every agent step is logged and streamed live to the case page.
 
-**Current state: Iteration 1, project foundation.** The API, database connection, migrations,
-error handling, logging and a start page showing live system health are in place. The case desk
-arrives in the next iteration.
+**Current state: Iteration 1 plus the shared kernel.** The API, database, migrations, error
+handling and logging are in place, plus staff sign-in with roles (admin, coordinator,
+volunteer), camps, encryption helpers, an audit log, the UI kit and automatic registration of
+backend routers and frontend pages. The found-person registry (Iteration 2) and SMS intake
+(Iteration 3) are being built in parallel against [docs/CONTRACT.md](docs/CONTRACT.md).
 
 ## Stack
 
@@ -66,7 +68,7 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env            # then paste your two Neon URLs into .env
+cp .env.example .env            # then paste your two Neon URLs and the three secrets into .env
 alembic upgrade head                               # Neon main branch (DATABASE_URL)
 alembic -x "url=<paste the test branch URL>" upgrade head  # Neon test branch
 uvicorn app.main:app --reload --port 8000
@@ -79,11 +81,33 @@ cd backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-copy .env.example .env          # then paste your two Neon URLs into .env
+copy .env.example .env          # then paste your two Neon URLs and the three secrets into .env
 alembic upgrade head                                     # Neon main branch (DATABASE_URL)
 alembic -x "url=<paste the test branch URL>" upgrade head  # Neon test branch
 uvicorn app.main:app --reload --port 8000
 ```
+
+### Secrets and the first account
+
+The API refuses to start until `JWT_SECRET`, `DATA_ENCRYPTION_KEY` and `PHONE_HASH_KEY` in
+`backend/.env` hold real values (placeholders such as `change-me` are rejected). Generate them:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"                       # JWT_SECRET, PHONE_HASH_KEY
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"  # DATA_ENCRYPTION_KEY
+```
+
+Keep `DATA_ENCRYPTION_KEY` safe: losing or changing it makes encrypted phone numbers and
+private-fact answers unreadable.
+
+Create the first admin (the password is asked for twice and never accepted as an argument):
+
+```bash
+python -m scripts.create_user --email admin@example.org --name "Your Name" --role admin
+```
+
+Volunteers also need `--camp-id <uuid>`. `--update` resets an existing account's details and
+password.
 
 If PowerShell refuses to run `Activate.ps1`, run
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or call the tools directly, e.g.
@@ -132,7 +156,7 @@ Backend (from `backend/`, venv active; identical on Windows):
 ruff check .
 ruff format --check .
 mypy app
-pytest -q
+pytest -q --cov=app --cov-report=term-missing
 ```
 
 Frontend (from `frontend/`; identical on Windows):
@@ -141,14 +165,16 @@ Frontend (from `frontend/`; identical on Windows):
 npm run typecheck
 npm run lint
 npm run format:check
-npm test
+npm test -- --coverage
 npm run build
 npx playwright install chromium   # once
 npm run test:e2e
 ```
 
 `npm run test:e2e` starts Uvicorn (using `backend/.venv`, or `BACKEND_PYTHON` if set) and the
-Vite dev server, or reuses them if they are already running. If Playwright cannot download its
+Vite dev server, or reuses them if they are already running. Its global setup creates (or
+resets) the account `e2e-admin@milaap.test` in the `DATABASE_URL` database with a new random
+password on every run. If Playwright cannot download its
 browser, point it at an installed Chrome:
 
 - macOS / Linux: `PLAYWRIGHT_CHROME_PATH="/path/to/chrome" npm run test:e2e`
@@ -184,7 +210,7 @@ in step 2. A local URL without `sslmode` connects without TLS.
 ```text
 backend/    FastAPI app, Alembic migrations, pytest suite
 frontend/   React app, Vitest and Playwright suites
-docs/       Architecture decision records
+docs/       Shared contract (CONTRACT.md), decision records, iteration notes
 ```
 
 See [PROGRESS.md](PROGRESS.md) for iteration status and [CHANGELOG.md](CHANGELOG.md) for
