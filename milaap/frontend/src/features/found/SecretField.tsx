@@ -21,12 +21,12 @@ export function SecretField({
         <Button
           variant="secondary"
           aria-pressed={visible}
+          aria-label={`${visible ? 'Hide' : 'Show'} answer`}
           onClick={() => {
             setVisible((shown) => !shown);
           }}
         >
           {visible ? 'Hide' : 'Show'}
-          <span className="sr-only"> answer</span>
         </Button>
       }
       {...props}
