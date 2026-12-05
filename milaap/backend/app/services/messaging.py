@@ -1,7 +1,7 @@
 """Inbound intake, outbound queueing and messaging job handlers."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -139,6 +139,19 @@ async def receive_inbound(
         await jobs.enqueue(session, "case.acknowledge", {"case_id": str(report.id)})
     else:
         report.updated_at = datetime.now(UTC)
+    if report.status in {CaseStatus.RECEIVED, CaseStatus.NEEDS_INFO}:
+        now = datetime.now(UTC)
+        debounce = get_settings().intake_debounce_seconds
+        await jobs.enqueue(
+            session,
+            "intake.process",
+            {
+                "case_id": str(report.id),
+                "trigger": f"sms:{inbound.id}",
+                "enqueued_at": now.isoformat(),
+            },
+            run_after=now + timedelta(seconds=debounce),
+        )
     await session.commit()
     if created:
         await event_bus.publish("case.created", case_id=report.id, status=report.status.value)

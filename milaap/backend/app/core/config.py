@@ -109,6 +109,15 @@ class Settings(BaseSettings):
     worker_id: str = Field(default_factory=socket.gethostname)
     job_max_attempts: int = Field(default=5, ge=1)
 
+    # Iteration 4: agent runtime, intake agent and matcher.
+    agent_max_steps: int = Field(default=8, ge=1)
+    agent_run_timeout_seconds: float = Field(default=90.0, gt=0)
+    llm_max_retries: int = Field(default=2, ge=0)
+    intake_debounce_seconds: int = Field(default=5, ge=0)
+    intake_max_followups: int = Field(default=2, ge=0)
+    match_threshold: float = Field(default=0.70, ge=0.0, le=1.0)
+    match_candidate_floor: float = Field(default=0.40, ge=0.0, le=1.0)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_cors_origins(cls, value: object) -> object:

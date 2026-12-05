@@ -1,10 +1,14 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, apiRequestPage, toQueryString } from '../../api/client';
 import type {
+  AgentRun,
+  AgentRunDetail,
   CaseDetail,
   CaseFilters,
   CaseInput,
   CaseSummary,
+  EnqueuedJob,
+  MatchCandidate,
   Message,
   SummaryCounts,
 } from './types';
@@ -14,6 +18,9 @@ export const caseKeys = {
   list: (filters: CaseFilters) => ['cases', 'list', filters] as const,
   detail: (id: string) => ['cases', 'detail', id] as const,
   summary: ['cases', 'summary'] as const,
+  runs: (id: string) => ['cases', 'runs', id] as const,
+  run: (runId: string) => ['runs', runId] as const,
+  candidates: (id: string) => ['cases', 'candidates', id] as const,
 };
 export function useCases(filters: CaseFilters) {
   return useQuery({
@@ -78,5 +85,45 @@ export function useRevealPhone(id: string) {
   return useMutation({
     mutationFn: () =>
       apiRequest<{ phone: string }>(`/cases/${id}/reveal-phone`, { method: 'POST' }),
+  });
+}
+
+export function useCaseRuns(id: string) {
+  return useQuery({
+    queryKey: caseKeys.runs(id),
+    queryFn: ({ signal }) => apiRequest<AgentRun[]>(`/cases/${id}/runs`, { signal }),
+    enabled: Boolean(id),
+  });
+}
+
+export function useRunDetail(runId: string | null) {
+  return useQuery({
+    queryKey: caseKeys.run(runId ?? ''),
+    queryFn: ({ signal }) => apiRequest<AgentRunDetail>(`/runs/${runId}`, { signal }),
+    enabled: Boolean(runId),
+  });
+}
+
+export function useCaseCandidates(id: string) {
+  return useQuery({
+    queryKey: caseKeys.candidates(id),
+    queryFn: ({ signal }) => apiRequest<MatchCandidate[]>(`/cases/${id}/candidates`, { signal }),
+    enabled: Boolean(id),
+  });
+}
+
+export function useRerunIntake(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiRequest<EnqueuedJob>(`/cases/${id}/rerun-intake`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: caseKeys.runs(id) }),
+  });
+}
+
+export function useRerunMatch(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiRequest<EnqueuedJob>(`/cases/${id}/rerun-match`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: caseKeys.candidates(id) }),
   });
 }

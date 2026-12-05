@@ -4,7 +4,9 @@ import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 
+from app.agents.llm import ModelReply, ToolCall, load_scripted_replies
 from app.api.deps import SessionDep, require_roles
 from app.core.config import get_settings
 from app.core.errors import AppError
@@ -51,3 +53,43 @@ async def outbox(phone: str, _user: Admin, session: SessionDep) -> Envelope[list
             for item in await messaging_repo.outbox(session, contact.id)
         ]
     )
+
+
+class _ScriptedToolCallIn(BaseModel):
+    id: str
+    name: str
+    arguments_json: str
+
+
+class _ScriptedReplyIn(BaseModel):
+    text: str | None = None
+    tool_calls: list[_ScriptedToolCallIn] = []
+    model: str = "scripted"
+    provider: str = "scripted"
+
+
+class _ScriptedQueueIn(BaseModel):
+    replies: list[_ScriptedReplyIn]
+
+
+@router.post("/scripted-llm", response_model=Envelope[dict[str, int]])
+async def set_scripted_llm(body: _ScriptedQueueIn, _user: Admin) -> Envelope[dict[str, int]]:
+    """TEST AND DEMO ONLY: load scripted model replies when LLM_PROVIDER=scripted."""
+    _enabled()
+    if get_settings().llm_provider != "scripted":
+        raise AppError("not_found", "Scripted LLM is only available when LLM_PROVIDER=scripted.", 404)
+    load_scripted_replies(
+        [
+            ModelReply(
+                text=r.text,
+                tool_calls=[
+                    ToolCall(id=tc.id, name=tc.name, arguments_json=tc.arguments_json)
+                    for tc in r.tool_calls
+                ],
+                model=r.model,
+                provider=r.provider,
+            )
+            for r in body.replies
+        ]
+    )
+    return Envelope(data={"loaded": len(body.replies)})

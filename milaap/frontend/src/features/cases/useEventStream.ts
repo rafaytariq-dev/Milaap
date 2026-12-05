@@ -39,10 +39,19 @@ export function useEventStream(caseId?: string): LiveState {
               if (!block.includes('data:')) continue;
               const line = block.split('\n').find((part) => part.startsWith('data:'));
               if (!line) continue;
-              const data = JSON.parse(line.slice(5).trim()) as { case_id?: string };
+              const data = JSON.parse(line.slice(5).trim()) as {
+                case_id?: string;
+                run_id?: string;
+              };
               void client.invalidateQueries({ queryKey: caseKeys.all });
-              if (data.case_id)
+              if (data.case_id) {
                 void client.invalidateQueries({ queryKey: caseKeys.detail(data.case_id) });
+                void client.invalidateQueries({ queryKey: caseKeys.runs(data.case_id) });
+                void client.invalidateQueries({ queryKey: caseKeys.candidates(data.case_id) });
+              }
+              if (data.run_id) {
+                void client.invalidateQueries({ queryKey: caseKeys.run(data.run_id) });
+              }
             }
           }
         } catch {

@@ -2,19 +2,25 @@
 
 import logging
 import time
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from sqlalchemy import text
 
 from app import __version__
+from app.agents.llm import get_model
+from app.api.deps import SessionDep, get_current_user
 from app.core.config import get_settings
+from app.core.errors import AppError
 from app.db.session import get_engine
+from app.models.enums import Role
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["health"])
+_optional_bearer = HTTPBearer(auto_error=False)
 
 
 class DatabaseHealth(BaseModel):
@@ -28,6 +34,7 @@ class LlmHealth(BaseModel):
     model: str | None
     configured: bool
     fallback_model: str
+    reachable: bool | None = None
 
 
 class SmsGatewayHealth(BaseModel):
@@ -61,9 +68,31 @@ async def _check_database() -> DatabaseHealth:
     return DatabaseHealth(ok=True, latency_ms=latency_ms, error=None)
 
 
+async def _check_llm_reachable() -> bool:
+    try:
+        await get_model().complete(
+            [{"role": "user", "content": "Reply with OK."}],
+            tools=[],
+            tool_choice="none",
+        )
+        return True
+    except Exception:
+        return False
+
+
 @router.get("/health", response_model=HealthResponse)
-async def health() -> HealthResponse:
+async def health(
+    session: SessionDep,
+    deep: bool = False,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_optional_bearer)] = None,
+) -> HealthResponse:
     settings = get_settings()
+    reachable: bool | None = None
+    if deep:
+        user = await get_current_user(session, credentials)
+        if user.role is not Role.ADMIN:
+            raise AppError("forbidden", "You don't have permission to do that.", 403)
+        reachable = await _check_llm_reachable()
     database = await _check_database()
     return HealthResponse(
         data=Health(
@@ -76,6 +105,7 @@ async def health() -> HealthResponse:
                 model=settings.llm_model or None,
                 configured=settings.llm_configured,
                 fallback_model=settings.llm_fallback_model,
+                reachable=reachable,
             ),
             sms_gateway=SmsGatewayHealth(
                 configured=settings.sms_gateway_configured,

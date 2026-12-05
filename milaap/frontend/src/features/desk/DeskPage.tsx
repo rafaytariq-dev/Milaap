@@ -1,13 +1,7 @@
 import { Link } from 'react-router';
-import {
-  Card,
-  EmptyState,
-  ErrorState,
-  PageHeader,
-  Skeleton,
-  StatusChip,
-} from '../../components/ui';
+import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useCases, useCaseSummary } from '../cases/api';
+import { CaseStatusChip } from '../cases/status';
 import { useEventStream } from '../cases/useEventStream';
 import type { CaseSummary } from '../cases/types';
 
@@ -22,8 +16,7 @@ function Lane({ title, items, count }: { title: string; items: CaseSummary[]; co
                 {item.case_no} · {item.name || 'Name unknown'}
               </Link>
               <div className="text-sm text-ink-muted">
-                {item.origin || 'Origin unknown'} ·{' '}
-                <StatusChip tone="neutral">{item.status.replaceAll('_', ' ')}</StatusChip>
+                {item.origin || 'Origin unknown'} · <CaseStatusChip status={item.status} />
               </div>
             </li>
           ))}
@@ -51,8 +44,23 @@ export function DeskPage() {
       />
     );
   const items = recent.data?.data ?? [];
-  const active = items.filter((item) => !['closed', 'reunited'].includes(item.status));
   const fresh = items.filter((item) => ['received', 'needs_info'].includes(item.status));
+  const possibleMatches = items.filter((item) => item.status === 'candidate_found');
+  const needsPerson = items.filter((item) =>
+    ['escalated', 'awaiting_approval'].includes(item.status),
+  );
+  const active = items.filter(
+    (item) =>
+      ![
+        'closed',
+        'reunited',
+        'received',
+        'needs_info',
+        'candidate_found',
+        'escalated',
+        'awaiting_approval',
+      ].includes(item.status),
+  );
   const closed = items.filter(
     (item) =>
       item.status === 'closed' &&
@@ -69,8 +77,14 @@ export function DeskPage() {
           </span>
         }
       />
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Lane title="New reports" items={fresh.slice(0, 8)} count={fresh.length} />
+        <Lane
+          title="Possible matches"
+          items={possibleMatches.slice(0, 8)}
+          count={possibleMatches.length}
+        />
+        <Lane title="Needs a person" items={needsPerson.slice(0, 8)} count={needsPerson.length} />
         <Lane title="In progress" items={active.slice(0, 8)} count={active.length} />
         <Lane title="Closed today" items={closed.slice(0, 8)} count={closed.length} />
       </div>

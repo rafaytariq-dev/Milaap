@@ -79,6 +79,9 @@ class MissingReport(UUIDPrimaryKey, Timestamps, Base):
     followups_asked: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    edited_by_staff: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, default=list, server_default=text("'{}'")
+    )
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     closed_reason: Mapped[str | None] = mapped_column(Text)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

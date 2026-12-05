@@ -22,6 +22,7 @@ dependencies = [
     "pyjwt>=2.9",
     "argon2-cffi>=23.1",
     "cryptography>=43",
+    "openai>=1.50",
 ]
 
 [project.optional-dependencies]

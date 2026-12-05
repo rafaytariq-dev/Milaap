@@ -22,6 +22,10 @@ def case_closed(case_no: str) -> str:
     return f"Milaap: Aap ki report {case_no} band kar di gayi hai. Madad ke liye 1121."
 
 
+def is_gsm7(text: str) -> bool:
+    return all(ch in _GSM_BASIC or ch in _GSM_EXTENDED for ch in text)
+
+
 def sms_segments(text: str) -> int:
     if not text:
         return 0

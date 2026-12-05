@@ -34,7 +34,7 @@ from app.schemas.registry import (
     FoundPersonUpdate,
     StatusChange,
 )
-from app.services import names
+from app.services import jobs, names
 from app.services.audit import record_audit
 
 FACT_TOPICS: tuple[str, ...] = (
@@ -233,6 +233,7 @@ async def create_found_person(
         person.id,
         {"ref_no": person.ref_no, "camp_id": str(camp.id), "facts": len(facts)},
     )
+    await jobs.enqueue(session, "match.rerun_for_found", {"found_person_id": str(person.id)})
     await session.commit()
     return _detail(person, camp.name, actor.full_name, facts)
 
@@ -273,6 +274,17 @@ async def update_found_person(
         # Field names only: values may be personal details.
         {"fields": sorted(field for field in changed if field != "name_variants")},
     )
+    match_fields = {
+        "name",
+        "approx_age",
+        "sex",
+        "stated_village",
+        "stated_district",
+        "clothing",
+        "marks",
+    }
+    if match_fields & set(changed):
+        await jobs.enqueue(session, "match.rerun_for_found", {"found_person_id": str(person.id)})
     await session.flush()
     await session.commit()
     return _detail(person, camp_name, registered_by_name, facts)

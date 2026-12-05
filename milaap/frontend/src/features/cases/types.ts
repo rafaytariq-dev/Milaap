@@ -71,3 +71,76 @@ export interface SummaryCounts {
   by_status: Record<string, number>;
   created_today: number;
 }
+
+export type AgentName = 'intake' | 'verification';
+export type AgentRunStatus = 'running' | 'succeeded' | 'escalated' | 'failed' | 'fallback';
+export type AgentStepKind =
+  'plan' | 'model_output' | 'tool_call' | 'tool_result' | 'guard' | 'error' | 'fallback';
+export type MatchStatus =
+  'proposed' | 'verifying' | 'verified' | 'rejected' | 'approved' | 'superseded';
+
+export interface AgentStep {
+  id: string;
+  seq: number;
+  kind: AgentStepKind;
+  name: string;
+  payload: Record<string, unknown>;
+  duration_ms: number | null;
+  created_at: string;
+}
+
+export interface AgentRun {
+  id: string;
+  agent: AgentName;
+  missing_report_id: string;
+  trigger: string;
+  status: AgentRunStatus;
+  provider: string | null;
+  model: string | null;
+  tokens_in: number;
+  tokens_out: number;
+  started_at: string;
+  finished_at: string | null;
+  error: string | null;
+  step_count: number;
+}
+
+export interface AgentRunDetail extends AgentRun {
+  steps: AgentStep[];
+}
+
+export interface FactorScore {
+  score: number;
+  weight: number;
+  reason: string;
+}
+
+export interface CandidateFoundPerson {
+  id: string;
+  ref_no: string;
+  name: string | null;
+  approx_age: number | null;
+  age_is_estimate: boolean;
+  sex: Sex;
+  camp_id: string;
+  camp_name: string;
+  clothing: string | null;
+  marks: string | null;
+  status: 'in_care' | 'reunited' | 'transferred';
+}
+
+export interface MatchCandidate {
+  id: string;
+  found_person_id: string;
+  score: number;
+  factors: Record<string, FactorScore>;
+  status: MatchStatus;
+  created_at: string;
+  updated_at: string;
+  found_person: CandidateFoundPerson;
+}
+
+export interface EnqueuedJob {
+  job_id: string;
+  type: string;
+}

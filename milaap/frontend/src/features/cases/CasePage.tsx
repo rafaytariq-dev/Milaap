@@ -14,6 +14,8 @@ import {
   hasUrdu,
 } from '../../components/ui';
 import { useCase, useCloseCase, useRevealPhone, useSendMessage, useUpdateCase } from './api';
+import { AgentActivity } from './AgentActivity';
+import { MatchCandidates } from './MatchCandidates';
 import { CaseStatusChip } from './status';
 import { useEventStream } from './useEventStream';
 
@@ -47,7 +49,7 @@ export function CasePage() {
         description={`${item.source.toUpperCase()} report · ${live === 'live' ? 'Live' : 'Reconnecting…'}`}
         actions={<CaseStatusChip status={item.status} />}
       />
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <div className="space-y-4">
           <Card
             title="Report"
@@ -189,6 +191,10 @@ export function CasePage() {
             </form>
           )}
         </Card>
+        <div className="space-y-4 lg:col-span-2 xl:col-span-1">
+          <AgentActivity caseId={id} />
+          <MatchCandidates caseId={id} />
+        </div>
       </div>
       <ConfirmDialog
         open={revealOpen}

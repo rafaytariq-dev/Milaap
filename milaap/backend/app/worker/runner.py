@@ -16,6 +16,14 @@ from app.models.job import Job, JobStatus
 from app.models.message import Message, MessageStatus
 from app.worker.registry import handlers
 
+
+def _register_handlers() -> None:
+    """Import modules that register @job_handler functions."""
+    import app.agents.intake.agent
+    import app.services.matcher
+    import app.services.messaging  # noqa: F401
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -76,6 +84,7 @@ async def _finish(job: Job, error: Exception | None) -> None:
 
 
 async def run_once() -> bool:
+    _register_handlers()
     job = await _claim()
     if job is None:
         return False

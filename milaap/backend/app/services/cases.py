@@ -24,6 +24,7 @@ from app.schemas.intake import (
     CaseUpdate,
     MessageOut,
 )
+from app.services import jobs, names
 from app.services.audit import record_audit
 from app.services.event_bus import event_bus
 from app.services.messaging import get_or_create_contact, queue_sms
@@ -96,8 +97,9 @@ async def create_case(session: AsyncSession, actor: CurrentUser, data: CaseCreat
     report = MissingReport(
         contact_id=contact.id,
         source=CaseSource.DESK,
-        status=CaseStatus.RECEIVED,
+        status=CaseStatus.SEARCHING,
         name=data.name,
+        name_variants=names.name_variants(data.name) if data.name else [],
         age_years=data.age_years,
         sex=data.sex,
         origin_village=data.origin_village,
@@ -111,6 +113,7 @@ async def create_case(session: AsyncSession, actor: CurrentUser, data: CaseCreat
     )
     session.add(report)
     await session.flush()
+    await jobs.enqueue(session, "match.run", {"case_id": str(report.id)})
     await queue_sms(
         session,
         contact,
@@ -140,8 +143,13 @@ async def update_case(
     if report is None:
         raise AppError("not_found", "Case not found.", 404)
     changes = data.model_dump(exclude_unset=True)
+    staff_edited = set(report.edited_by_staff or [])
     for field, value in changes.items():
         setattr(report, field, value)
+        staff_edited.add(field)
+    if "name" in changes:
+        report.name_variants = names.name_variants(changes["name"]) if changes["name"] else []
+    report.edited_by_staff = sorted(staff_edited)
     await record_audit(
         session,
         actor_type=ActorType.USER,
