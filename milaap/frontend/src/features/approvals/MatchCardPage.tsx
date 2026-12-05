@@ -38,6 +38,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   no_facts_left:
     'No unused private facts remain for this person. Approve, reject, or add a new private fact on the found person page first.',
   not_awaiting_approval: 'This match is no longer awaiting approval.',
+  person_already_reunifying:
+    'Another reunification is already scheduled or completed for this found person.',
 };
 
 function defaultMeetAtLocal(): string {

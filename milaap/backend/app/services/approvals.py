@@ -2,7 +2,6 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +20,7 @@ from app.models.verification import (
     Approval,
     ApprovalDecision,
     Reunification,
+    ReunificationStatus,
     Verification,
     VerificationResult,
 )
@@ -316,7 +316,8 @@ async def decide_match(
 
     report = await session.get(MissingReport, candidate.missing_report_id, with_for_update=True)
     person = await session.get(FoundPerson, candidate.found_person_id)
-    assert report is not None and person is not None
+    assert report is not None
+    assert person is not None
 
     existing_own = (
         await session.execute(
@@ -328,6 +329,23 @@ async def decide_match(
     ).scalar_one_or_none()
 
     if payload.decision == ApprovalDecision.APPROVED:
+        active_for_person = await session.scalar(
+            select(Reunification.id)
+            .join(MatchCandidate, MatchCandidate.id == Reunification.match_candidate_id)
+            .where(
+                MatchCandidate.found_person_id == candidate.found_person_id,
+                Reunification.status.in_(
+                    [ReunificationStatus.SCHEDULED, ReunificationStatus.COMPLETED]
+                ),
+            )
+            .limit(1)
+        )
+        if active_for_person is not None:
+            raise AppError(
+                "person_already_reunifying",
+                "Another reunification is already scheduled or completed for this found person.",
+                409,
+            )
         if payload.meet_at is None:
             raise AppError("meet_at_required", "A meet date and time is required to approve.", 422)
         meet_at = payload.meet_at
@@ -436,7 +454,7 @@ async def decide_match(
         if not (all_ids - used_ids):
             raise AppError(
                 "no_facts_left",
-                "No unused private facts remain for this person. Approve, reject, or add a fact first.",
+                "No unused private facts remain for this person. Approve, reject, or add a fact.",
                 409,
             )
 
