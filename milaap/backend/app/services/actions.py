@@ -64,7 +64,8 @@ async def execute_reunification_approval(
     required = 2 if needs_two_approvals(person) else 1
     if len(distinct_approvers) < required:
         raise RuntimeError(
-            f"qualifying_approval_required: need {required} approval(s), found {len(distinct_approvers)}"
+            f"qualifying_approval_required: need {required} approval(s), "
+            f"found {len(distinct_approvers)}"
         )
 
     existing = (
@@ -74,6 +75,26 @@ async def execute_reunification_approval(
     ).scalar_one_or_none()
     if existing is not None:
         return existing
+
+    # Prevent two different families from scheduling a reunification for the same found person.
+    other_reun = (
+        await session.execute(
+            select(Reunification.id)
+            .join(MatchCandidate, MatchCandidate.id == Reunification.match_candidate_id)
+            .where(
+                MatchCandidate.found_person_id == candidate.found_person_id,
+                Reunification.status.in_(
+                    [ReunificationStatus.SCHEDULED, ReunificationStatus.COMPLETED]
+                ),
+            )
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if other_reun is not None:
+        raise RuntimeError(
+            "person_already_reunifying: another reunification is already scheduled "
+            "or completed for this person"
+        )
 
     meet_at = approvals[0].meet_at
     if meet_at is None:

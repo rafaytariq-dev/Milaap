@@ -1,5 +1,6 @@
 """Deterministic verification grading, rejection cascade and 24-hour expiry."""
 
+import re
 import uuid
 from datetime import UTC, datetime
 from difflib import SequenceMatcher
@@ -21,12 +22,16 @@ from app.services.audit import record_audit
 from app.services.event_bus import event_bus
 from app.services.messaging import queue_sms
 
+_MULTI_GUESS_RE = re.compile(r"(?:,|/|\b(?:or|ya)\b|،)", re.IGNORECASE)
+
 
 def grade_claim(claim: str, fact: PrivateFact) -> VerificationResult:
     """Deterministically grade a family's claimed answer against a stored private fact.
 
     The decrypted answer never leaves this function, is never logged, and is cleared before return.
     """
+    if _MULTI_GUESS_RE.search(claim):
+        return VerificationResult.NO_MATCH
     claim_norm = names.normalize(claim)
     if not claim_norm:
         return VerificationResult.NO_MATCH

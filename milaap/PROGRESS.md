@@ -1,5 +1,7 @@
 # Progress
 
+> **CODE FREEZE (Iteration 8 QA):** From now on, only fixes for demo blockers or deployment are allowed on `main`.
+
 ## Iteration 1: project foundation (v0.1.0)
 
 - [x] Repository structure, `.gitignore`, README, CHANGELOG, decision records

@@ -53,9 +53,21 @@ export function TestPhonePage() {
                 setText(event.target.value);
               }}
             />
-            <Button type="submit" loading={send.isPending} disabled={!text.trim()}>
-              Send
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" loading={send.isPending} disabled={!text.trim()}>
+                Send
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setPhone('03009998877');
+                  setText('mera beta Ali 9 saal Johi se, neeli shirt, kal se laapata');
+                }}
+              >
+                Load demo SMS
+              </Button>
+            </div>
             <section aria-live="polite">
               <h2 className="font-semibold">Outbox</h2>
               {outbox.data?.length ? (
