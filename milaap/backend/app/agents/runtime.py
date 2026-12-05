@@ -207,6 +207,7 @@ async def run_agent(
     sessionmaker: async_sessionmaker[AsyncSession],
     model_client: ModelClient | None = None,
     settings: Settings | None = None,
+    initial_extra: dict[str, Any] | None = None,
 ) -> RunOutcome:
     """Execute an agent run with bounded steps, wall-clock timeout, guards and fallback."""
     cfg = settings or get_settings()
@@ -237,6 +238,7 @@ async def run_agent(
         sessionmaker=sessionmaker,
         settings=cfg,
         recorder=recorder,
+        guard_state=RunGuardState(extra=dict(initial_extra or {})),
         contact_opted_out=opted_out,
     )
     await event_bus.publish(

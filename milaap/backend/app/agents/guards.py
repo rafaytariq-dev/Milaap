@@ -25,6 +25,7 @@ class RunGuardState:
     followups_sent_this_run: int = 0
     asked_question_keys: set[str] = field(default_factory=set)
     actions_taken: int = 0
+    extra: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

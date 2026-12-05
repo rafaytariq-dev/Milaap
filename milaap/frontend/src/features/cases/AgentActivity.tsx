@@ -49,6 +49,12 @@ const TOOL_LABELS: Record<string, string> = {
   update_report: 'Updated report details',
   ask_followup: 'Sent follow-up SMS',
   mark_ready_for_search: 'Marked ready for search',
+  choose_fact: 'Selected private fact topic',
+  send_verification_question: 'Sent verification SMS',
+  extract_claim: 'Extracted family claim',
+  submit_for_grading: 'Graded claim',
+  propose_match: 'Proposed match for approval',
+  reject_candidate: 'Rejected candidate',
   escalate: 'Escalated to coordinator',
   finish: 'Finished run',
 };

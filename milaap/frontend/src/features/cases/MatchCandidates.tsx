@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { useAuth } from '../../auth/auth-context';
 import { Card, EmptyState, ErrorState, Skeleton, StatusChip } from '../../components/ui';
 import { useCaseCandidates } from './api';
 
@@ -10,6 +12,8 @@ const FACTOR_LABELS: Record<string, string> = {
 };
 
 export function MatchCandidates({ caseId }: { caseId: string }) {
+  const { user } = useAuth();
+  const canLead = user?.role !== 'volunteer';
   const query = useCaseCandidates(caseId);
 
   if (query.isLoading) {
@@ -61,10 +65,20 @@ export function MatchCandidates({ caseId }: { caseId: string }) {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <StatusChip tone="info">{fp.status.replaceAll('_', ' ')}</StatusChip>
+                    <StatusChip tone="info">{cand.status.replaceAll('_', ' ')}</StatusChip>
                     <span className="text-sm font-bold">{pct}%</span>
                   </div>
                 </div>
+                {canLead && (
+                  <div>
+                    <Link
+                      to={`/matches/${cand.id}`}
+                      className="text-xs font-medium text-accent-700 underline"
+                    >
+                      Open match card
+                    </Link>
+                  </div>
+                )}
                 <div
                   className="h-2 w-full overflow-hidden rounded bg-paper"
                   role="progressbar"

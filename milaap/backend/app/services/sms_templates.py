@@ -1,5 +1,7 @@
 """Short, GSM-7-safe Roman-Urdu SMS templates."""
 
+from datetime import datetime
+
 _GSM_BASIC = set(
     "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?"
     "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ`¿abcdefghijklmnopqrstuvwxyzäöñüà"
@@ -20,6 +22,25 @@ def opted_out_confirmation() -> str:
 
 def case_closed(case_no: str) -> str:
     return f"Milaap: Aap ki report {case_no} band kar di gayi hai. Madad ke liye 1121."
+
+
+def neutral_rejection_update() -> str:
+    return (
+        "Milaap: Shukriya. Hum talaash jari rakhe hue hain aur kisi bhi khabar par aap ko "
+        "foran batayenge."
+    )
+
+
+def reunification_notice(camp_name: str, meet_at: datetime, code: str) -> str:
+    when = meet_at.strftime("%d %b, %I:%M %p")
+    return (
+        f"Milaap: Ummeed ki khabar. {camp_name} ke Milaap desk par {when} aayen. "
+        f"Pickup code: {code}. Apna CNIC ya koi shanakht saath laayen."
+    )
+
+
+def reunification_completed() -> str:
+    return "Milaap: Khushi hai ke aap apne bachay se mil gaye. Allah aap ko salamat rakhe."
 
 
 def is_gsm7(text: str) -> bool:

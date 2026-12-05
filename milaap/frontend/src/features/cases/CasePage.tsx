@@ -5,14 +5,17 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  EmptyState,
   ErrorState,
   PageHeader,
   Skeleton,
+  StatusChip,
   TextArea,
   TextField,
   UrduText,
   hasUrdu,
 } from '../../components/ui';
+import { useCaseVerifications } from '../approvals/api';
 import { useCase, useCloseCase, useRevealPhone, useSendMessage, useUpdateCase } from './api';
 import { AgentActivity } from './AgentActivity';
 import { MatchCandidates } from './MatchCandidates';
@@ -31,6 +34,7 @@ export function CasePage() {
   const reveal = useRevealPhone(id);
   const send = useSendMessage(id);
   const update = useUpdateCase(id);
+  const verifications = useCaseVerifications(id);
   const [text, setText] = useState('');
   const [reason, setReason] = useState('');
   const [closeOpen, setCloseOpen] = useState(false);
@@ -194,6 +198,46 @@ export function CasePage() {
         <div className="space-y-4 lg:col-span-2 xl:col-span-1">
           <AgentActivity caseId={id} />
           <MatchCandidates caseId={id} />
+          <Card title="Verification">
+            {verifications.isLoading ? (
+              <Skeleton label="Loading verification timeline" lines={3} />
+            ) : verifications.isError ? (
+              <ErrorState
+                message="Could not load verification timeline."
+                onRetry={() => void verifications.refetch()}
+              />
+            ) : !(verifications.data ?? []).length ? (
+              <EmptyState
+                title="No verification yet"
+                description="Private-fact verification starts automatically when a match is found."
+              />
+            ) : (
+              <ol className="space-y-2.5 text-sm">
+                {(verifications.data ?? []).map((v) => (
+                  <li key={v.id} className="space-y-1 rounded border border-line p-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium">{v.topic}</span>
+                      <StatusChip
+                        tone={
+                          v.result === 'match'
+                            ? 'ok'
+                            : v.result === 'partial'
+                              ? 'warn'
+                              : v.result === 'pending'
+                                ? 'info'
+                                : 'danger'
+                        }
+                      >
+                        {v.result.replace('_', ' ')}
+                      </StatusChip>
+                    </div>
+                    <p className="text-ink-muted">{v.question_text}</p>
+                    {v.reply_text && <p>Reply: {v.reply_text}</p>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
         </div>
       </div>
       <ConfirmDialog
