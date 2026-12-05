@@ -20,8 +20,10 @@ from app.worker.registry import handlers
 def _register_handlers() -> None:
     """Import modules that register @job_handler functions."""
     import app.agents.intake.agent
+    import app.agents.verification.agent
     import app.services.matcher
-    import app.services.messaging  # noqa: F401
+    import app.services.messaging
+    import app.services.reunifications  # noqa: F401
 
 
 logger = logging.getLogger(__name__)
@@ -111,8 +113,36 @@ async def run_once() -> bool:
     return True
 
 
+async def _ensure_expire_scheduled() -> None:
+    now = datetime.now(UTC)
+    async with get_sessionmaker()() as session, session.begin():
+        existing = await session.scalar(
+            select(Job.id)
+            .where(
+                Job.type == "verify.expire",
+                or_(Job.status == JobStatus.QUEUED, Job.status == JobStatus.RUNNING),
+            )
+            .limit(1)
+        )
+        if existing is None:
+            session.add(
+                Job(
+                    type="verify.expire",
+                    payload={},
+                    status=JobStatus.QUEUED,
+                    run_after=now + timedelta(minutes=10),
+                )
+            )
+
+
 async def run(stop: asyncio.Event) -> None:
+    last_expire_check = 0.0
     while not stop.is_set():
+        now_mono = time.monotonic()
+        if now_mono - last_expire_check >= 60.0:
+            last_expire_check = now_mono
+            with contextlib.suppress(Exception):
+                await _ensure_expire_scheduled()
         if not await run_once():
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=get_settings().worker_poll_seconds)

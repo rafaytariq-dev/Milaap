@@ -3,12 +3,14 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import decrypt_text, encrypt_text, keyed_hash
 from app.integrations.sms_gateway import GatewaySmsSender, TestPhoneSender
+from app.models.agent import MatchCandidate
 from app.models.contact import Contact
 from app.models.message import (
     Message,
@@ -18,6 +20,7 @@ from app.models.message import (
     MessageStatus,
 )
 from app.models.missing_report import CaseSource, CaseStatus, MissingReport
+from app.models.verification import Verification, VerificationResult
 from app.repositories import cases as cases_repo
 from app.repositories import messaging as repo
 from app.services import jobs
@@ -145,6 +148,33 @@ async def receive_inbound(
         await jobs.enqueue(
             session,
             "intake.process",
+            {
+                "case_id": str(report.id),
+                "trigger": f"sms:{inbound.id}",
+                "enqueued_at": now.isoformat(),
+            },
+            run_after=now + timedelta(seconds=debounce),
+        )
+    elif report.status == CaseStatus.VERIFYING:
+        pending = (
+            await session.execute(
+                select(Verification)
+                .join(MatchCandidate, MatchCandidate.id == Verification.match_candidate_id)
+                .where(
+                    MatchCandidate.missing_report_id == report.id,
+                    Verification.result == VerificationResult.PENDING,
+                )
+                .order_by(Verification.asked_at.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if pending is not None and pending.reply_message_id is None:
+            pending.reply_message_id = inbound.id
+        now = datetime.now(UTC)
+        debounce = get_settings().intake_debounce_seconds
+        await jobs.enqueue(
+            session,
+            "verify.process_reply",
             {
                 "case_id": str(report.id),
                 "trigger": f"sms:{inbound.id}",

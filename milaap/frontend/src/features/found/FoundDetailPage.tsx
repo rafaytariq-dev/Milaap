@@ -33,6 +33,7 @@ import {
 } from './schema';
 import { SecretField } from './SecretField';
 import { TopicField } from './TopicField';
+import { HandoverBanner } from './HandoverBanner';
 
 export function FoundDetailPage() {
   const { id = '' } = useParams();
@@ -87,6 +88,7 @@ export function FoundDetailPage() {
           Person registered successfully.
         </p>
       )}
+      <HandoverBanner personId={person.id} campId={person.camp_id} isLead={lead} />
       <Card
         title="Details"
         actions={

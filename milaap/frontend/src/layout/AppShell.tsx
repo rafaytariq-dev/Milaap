@@ -4,6 +4,7 @@ import { useAuth } from '../auth/auth-context';
 import { ROLE_LABELS } from '../auth/types';
 import { Button, cx } from '../components/ui';
 import { featureRoutes, navItemsFor, type FeatureRoute } from '../features/registry';
+import { useApprovals } from '../features/approvals/api';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cx(
@@ -21,8 +22,14 @@ export function AppShell({ routes = featureRoutes }: { routes?: readonly Feature
   const menuOpen = menuOpenOn === location.pathname;
   const menuId = useId();
 
+  const items = navItemsFor(user?.role ?? 'volunteer', routes);
+  const hasApprovalsNav = Boolean(
+    user && user.role !== 'volunteer' && items.some((i) => i.path === '/approvals'),
+  );
+  const approvalsQuery = useApprovals(hasApprovalsNav);
+  const approvalsCount = approvalsQuery.data?.length ?? 0;
+
   if (!user) return null;
-  const items = navItemsFor(user.role, routes);
 
   function signOut() {
     logout();
@@ -35,6 +42,14 @@ export function AppShell({ routes = featureRoutes }: { routes?: readonly Feature
         <li key={item.path}>
           <NavLink to={item.path} end={item.path === '/'} className={linkClass}>
             {item.label}
+            {item.path === '/approvals' && approvalsCount > 0 && (
+              <span
+                aria-label={`${approvalsCount} pending approvals`}
+                className="ml-1.5 inline-flex items-center justify-center rounded-full bg-accent-700 px-1.5 py-0.5 text-xs font-semibold text-white"
+              >
+                {approvalsCount}
+              </span>
+            )}
           </NavLink>
         </li>
       ))}

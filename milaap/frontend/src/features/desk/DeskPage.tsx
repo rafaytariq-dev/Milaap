@@ -1,5 +1,7 @@
 import { Link } from 'react-router';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
+import { useReunifications } from '../approvals/api';
+import type { ReunificationSummary } from '../approvals/types';
 import { useCases, useCaseSummary } from '../cases/api';
 import { CaseStatusChip } from '../cases/status';
 import { useEventStream } from '../cases/useEventStream';
@@ -28,10 +30,45 @@ function Lane({ title, items, count }: { title: string; items: CaseSummary[]; co
   );
 }
 
+function ReunificationsLane({ items }: { items: ReunificationSummary[] }) {
+  return (
+    <Card title={`Reunifications today (${items.length})`}>
+      {items.length ? (
+        <ul className="space-y-2">
+          {items.slice(0, 8).map((r) => (
+            <li key={r.id}>
+              <Link
+                className="font-medium text-accent-700 underline"
+                to={`/found/${r.found_person_id}`}
+              >
+                {r.found_person_ref_no} · {r.case_no}
+              </Link>
+              <div className="text-sm text-ink-muted">
+                {r.camp_name} ·{' '}
+                {new Date(r.meet_at).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          title="No pickups scheduled today"
+          description="Approved reunifications scheduled for today appear here."
+        />
+      )}
+    </Card>
+  );
+}
+
 export function DeskPage() {
   const live = useEventStream();
   const summary = useCaseSummary();
   const recent = useCases({ page_size: 50 });
+  const reunifications = useReunifications({ status: 'scheduled' });
+
   if (summary.isLoading || recent.isLoading) return <Skeleton label="Loading desk" lines={6} />;
   if (summary.isError || recent.isError)
     return (
@@ -43,29 +80,23 @@ export function DeskPage() {
         }}
       />
     );
+
+  const today = new Date().toDateString();
   const items = recent.data?.data ?? [];
-  const fresh = items.filter((item) => ['received', 'needs_info'].includes(item.status));
+  const awaitingApproval = items.filter((item) => item.status === 'awaiting_approval');
+  const reunificationsToday = (reunifications.data ?? []).filter(
+    (r) => new Date(r.meet_at).toDateString() === today,
+  );
+  const needsPerson = items.filter((item) => item.status === 'escalated');
   const possibleMatches = items.filter((item) => item.status === 'candidate_found');
-  const needsPerson = items.filter((item) =>
-    ['escalated', 'awaiting_approval'].includes(item.status),
+  const fresh = items.filter((item) => ['received', 'needs_info'].includes(item.status));
+  const active = items.filter((item) =>
+    ['searching', 'no_match_watching', 'verifying', 'reunification_sent'].includes(item.status),
   );
-  const active = items.filter(
-    (item) =>
-      ![
-        'closed',
-        'reunited',
-        'received',
-        'needs_info',
-        'candidate_found',
-        'escalated',
-        'awaiting_approval',
-      ].includes(item.status),
+  const reunitedToday = items.filter(
+    (item) => item.status === 'reunited' && new Date(item.updated_at).toDateString() === today,
   );
-  const closed = items.filter(
-    (item) =>
-      item.status === 'closed' &&
-      new Date(item.updated_at).toDateString() === new Date().toDateString(),
-  );
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -78,15 +109,25 @@ export function DeskPage() {
         }
       />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <Lane title="New reports" items={fresh.slice(0, 8)} count={fresh.length} />
+        <Lane
+          title="Awaiting approval"
+          items={awaitingApproval.slice(0, 8)}
+          count={awaitingApproval.length}
+        />
+        <ReunificationsLane items={reunificationsToday} />
+        <Lane title="Needs a person" items={needsPerson.slice(0, 8)} count={needsPerson.length} />
         <Lane
           title="Possible matches"
           items={possibleMatches.slice(0, 8)}
           count={possibleMatches.length}
         />
-        <Lane title="Needs a person" items={needsPerson.slice(0, 8)} count={needsPerson.length} />
+        <Lane title="New reports" items={fresh.slice(0, 8)} count={fresh.length} />
         <Lane title="In progress" items={active.slice(0, 8)} count={active.length} />
-        <Lane title="Closed today" items={closed.slice(0, 8)} count={closed.length} />
+        <Lane
+          title="Reunited today"
+          items={reunitedToday.slice(0, 8)}
+          count={reunitedToday.length}
+        />
       </div>
     </div>
   );

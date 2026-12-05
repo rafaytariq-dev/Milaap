@@ -14,7 +14,8 @@ from app.models.agent import MatchCandidate, MatchStatus
 from app.models.enums import ActorType, Sex
 from app.models.found_person import FoundPerson, FoundStatus
 from app.models.missing_report import CaseStatus, MissingReport
-from app.services import names
+from app.models.verification import Verification, VerificationResult
+from app.services import jobs, names
 from app.services.audit import record_audit
 from app.services.event_bus import event_bus
 from app.worker.registry import job_handler
@@ -333,7 +334,7 @@ async def run_match_for_case(session: AsyncSession, case_id: uuid.UUID) -> list[
     await event_bus.publish("match.updated", case_id=report.id, status=report.status.value)
     await event_bus.publish("case.updated", case_id=report.id, status=report.status.value)
 
-    return list(
+    candidates = list(
         (
             await session.execute(
                 select(MatchCandidate)
@@ -346,6 +347,38 @@ async def run_match_for_case(session: AsyncSession, case_id: uuid.UUID) -> list[
         )
         .scalars()
         .all()
+    )
+    if report.status == CaseStatus.CANDIDATE_FOUND and candidates:
+        await _maybe_enqueue_verification(session, report.id, candidates[0])
+    return candidates
+
+
+async def _has_active_verification(session: AsyncSession, case_id: uuid.UUID) -> bool:
+    pending = (
+        await session.execute(
+            select(Verification.id)
+            .join(MatchCandidate, MatchCandidate.id == Verification.match_candidate_id)
+            .where(
+                MatchCandidate.missing_report_id == case_id,
+                Verification.result == VerificationResult.PENDING,
+            )
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    return pending is not None
+
+
+async def _maybe_enqueue_verification(
+    session: AsyncSession, case_id: uuid.UUID, candidate: MatchCandidate
+) -> None:
+    if candidate.status != MatchStatus.PROPOSED:
+        return
+    if await _has_active_verification(session, case_id):
+        return
+    await jobs.enqueue(
+        session,
+        "verify.start",
+        {"candidate_id": str(candidate.id), "trigger": "matcher:candidate_found"},
     )
 
 
@@ -395,6 +428,16 @@ async def rerun_match_for_found(session: AsyncSession, found_person_id: uuid.UUI
         if result.total >= settings.match_threshold:
             report.status = CaseStatus.CANDIDATE_FOUND
             promoted += 1
+            cand = (
+                await session.execute(
+                    select(MatchCandidate).where(
+                        MatchCandidate.missing_report_id == report.id,
+                        MatchCandidate.found_person_id == person.id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if cand is not None:
+                await _maybe_enqueue_verification(session, report.id, cand)
         await event_bus.publish("match.updated", case_id=report.id, status=report.status.value)
         await event_bus.publish("case.updated", case_id=report.id, status=report.status.value)
 
