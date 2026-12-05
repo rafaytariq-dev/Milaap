@@ -215,3 +215,20 @@ docs/       Shared contract (CONTRACT.md), decision records, iteration notes
 
 See [PROGRESS.md](PROGRESS.md) for iteration status and [CHANGELOG.md](CHANGELOG.md) for
 releases.
+
+## Demo Reset, Offline Backup & Run-Log Export
+
+- **Reset & seed demo database:**
+  ```bash
+  cd backend
+  SEED_PASSWORD=demo-seed-password-1234 python scripts/demo_reset.py --confirm-reset <db-host>
+  ```
+  (Pass `--allow-main` if targeting the Neon `main` branch.)
+- **Demo timing profile:** See `backend/.env.example` (`INTAKE_DEBOUNCE_SECONDS=2`).
+- **Offline backup demo:** Set `LLM_PROVIDER=scripted` and `SCRIPTED_SCENARIO=demo` in `backend/.env`. The UI displays `"Scripted demo model — not live AI"` on Agent Activity and `/admin` System tab.
+- **Export case run log:**
+  ```bash
+  cd backend
+  python scripts/export_run_log.py --case MLP-0001 --out run_log.md
+  ```
+  Coordinators and admins can also click **Download run log** on any Case page.

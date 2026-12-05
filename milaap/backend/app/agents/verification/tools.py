@@ -230,7 +230,7 @@ async def _send_verification_question(
         question_message_id=message.id,
         result=VerificationResult.PENDING,
         asked_at=now,
-        expires_at=now + timedelta(hours=24),
+        expires_at=now + timedelta(hours=ctx.settings.verification_expiry_hours),
     )
     session.add(verification)
     candidate.status = MatchStatus.VERIFYING

@@ -196,6 +196,46 @@ class OpenAICompatibleClient:
         )
 
 
+class CircuitBreaker:
+    """Opens for 5 minutes after repeated 429s or when daily token budget is spent."""
+
+    def __init__(self, *, threshold_429: int = 3, open_seconds: float = 300.0) -> None:
+        self.threshold_429 = threshold_429
+        self.open_seconds = open_seconds
+        self._consecutive_429 = 0
+        self._open_until: float = 0.0
+        self.reason: str | None = None
+
+    def is_open(self) -> bool:
+        if self._open_until <= 0.0:
+            return False
+        if time.monotonic() >= self._open_until:
+            self._open_until = 0.0
+            self._consecutive_429 = 0
+            self.reason = None
+            return False
+        return True
+
+    def open(self, reason: str) -> None:
+        self._open_until = time.monotonic() + self.open_seconds
+        self.reason = reason
+
+    def record_success(self) -> None:
+        self._consecutive_429 = 0
+
+    def record_429(self) -> None:
+        self._consecutive_429 += 1
+        if self._consecutive_429 >= self.threshold_429:
+            self.open("repeated_429_rate_limits")
+
+
+_primary_circuit = CircuitBreaker()
+
+
+def get_primary_circuit() -> CircuitBreaker:
+    return _primary_circuit
+
+
 class ResilientModel:
     """Calls primary with exponential backoff + jitter on 429/5xx/timeout, then fallback once."""
 
@@ -225,55 +265,71 @@ class ResilientModel:
         tool_choice: str = "required",
     ) -> ModelReply:
         last_error: Exception | None = None
-        for attempt in range(self.max_retries + 1):
-            started = time.perf_counter()
-            try:
-                reply = await self.primary.complete(messages, tools, tool_choice)
-                logger.info(
-                    "llm attempt",
-                    extra={
-                        "provider": self.primary_name,
-                        "status": 200,
-                        "latency_ms": reply.latency_ms
-                        or round((time.perf_counter() - started) * 1000),
-                        "attempt": attempt + 1,
-                    },
-                )
-                return reply
-            except LlmCallError as exc:
-                latency_ms = round((time.perf_counter() - started) * 1000)
-                logger.warning(
-                    "llm attempt failed",
-                    extra={
-                        "provider": self.primary_name,
-                        "status": exc.status_code or "timeout",
-                        "latency_ms": latency_ms,
-                        "attempt": attempt + 1,
-                        "retryable": exc.retryable,
-                    },
-                )
-                last_error = exc
-                if not exc.retryable or attempt >= self.max_retries:
+        if _primary_circuit.is_open():
+            logger.warning(
+                "llm circuit open, skipping primary",
+                extra={"provider": self.primary_name, "reason": _primary_circuit.reason},
+            )
+            last_error = LlmCallError(
+                f"Circuit open: {_primary_circuit.reason}", status_code=429, retryable=True
+            )
+        else:
+            for attempt in range(self.max_retries + 1):
+                started = time.perf_counter()
+                try:
+                    reply = await self.primary.complete(messages, tools, tool_choice)
+                    _primary_circuit.record_success()
+                    logger.info(
+                        "llm attempt",
+                        extra={
+                            "provider": self.primary_name,
+                            "status": 200,
+                            "latency_ms": reply.latency_ms
+                            or round((time.perf_counter() - started) * 1000),
+                            "attempt": attempt + 1,
+                        },
+                    )
+                    return reply
+                except LlmCallError as exc:
+                    if exc.status_code == 429:
+                        _primary_circuit.record_429()
+                    latency_ms = round((time.perf_counter() - started) * 1000)
+                    logger.warning(
+                        "llm attempt failed",
+                        extra={
+                            "provider": self.primary_name,
+                            "status": exc.status_code or "timeout",
+                            "latency_ms": latency_ms,
+                            "attempt": attempt + 1,
+                            "retryable": exc.retryable,
+                        },
+                    )
+                    last_error = exc
+                    if (
+                        not exc.retryable
+                        or attempt >= self.max_retries
+                        or _primary_circuit.is_open()
+                    ):
+                        break
+                    delay = (
+                        exc.retry_after
+                        if exc.retry_after is not None
+                        else self.base_delay * (2**attempt) + random.uniform(0.0, 0.25)  # noqa: S311
+                    )
+                    await self.sleep_fn(delay)
+                except Exception as exc:
+                    latency_ms = round((time.perf_counter() - started) * 1000)
+                    logger.warning(
+                        "llm attempt failed",
+                        extra={
+                            "provider": self.primary_name,
+                            "status": "error",
+                            "latency_ms": latency_ms,
+                            "attempt": attempt + 1,
+                        },
+                    )
+                    last_error = exc
                     break
-                delay = (
-                    exc.retry_after
-                    if exc.retry_after is not None
-                    else self.base_delay * (2**attempt) + random.uniform(0.0, 0.25)  # noqa: S311
-                )
-                await self.sleep_fn(delay)
-            except Exception as exc:
-                latency_ms = round((time.perf_counter() - started) * 1000)
-                logger.warning(
-                    "llm attempt failed",
-                    extra={
-                        "provider": self.primary_name,
-                        "status": "error",
-                        "latency_ms": latency_ms,
-                        "attempt": attempt + 1,
-                    },
-                )
-                last_error = exc
-                break
 
         if self.fallback is not None:
             started = time.perf_counter()
@@ -342,8 +398,34 @@ def clear_scripted_replies() -> None:
     _scripted_queue.clear()
 
 
+def _load_scenario_replies(scenario: str) -> list[ModelReply]:
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent / "scenarios" / f"{scenario}.json"
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [
+        ModelReply(
+            text=r.get("text"),
+            tool_calls=[
+                ToolCall(
+                    id=tc["id"],
+                    name=tc["name"],
+                    arguments_json=tc["arguments_json"],
+                )
+                for tc in r.get("tool_calls", [])
+            ],
+            provider="scripted",
+            model=f"scenario:{scenario}",
+        )
+        for r in data.get("replies", [])
+    ]
+
+
 class _GlobalScriptedModel:
-    """TEST AND DEMO ONLY: reads from the process-wide scripted queue."""
+    """TEST AND DEMO ONLY: reads from the process-wide scripted queue or scenario file."""
 
     async def complete(
         self,
@@ -351,6 +433,12 @@ class _GlobalScriptedModel:
         tools: list[dict[str, Any]],
         tool_choice: str = "required",
     ) -> ModelReply:
+        if not _scripted_queue:
+            scenario = get_settings().scripted_scenario.strip()
+            if scenario:
+                replies = _load_scenario_replies(scenario)
+                if replies:
+                    load_scripted_replies(replies)
         if not _scripted_queue:
             raise RuntimeError("ScriptedModel queue exhausted (LLM_PROVIDER=scripted test/demo)")
         item = _scripted_queue.popleft()

@@ -1,6 +1,12 @@
+import { lazy } from 'react';
 import type { FeatureRoute } from '../registry';
-import { ApprovalsPage } from './ApprovalsPage';
-import { MatchCardPage } from './MatchCardPage';
+
+const ApprovalsPage = lazy(() =>
+  import('./ApprovalsPage').then((m) => ({ default: m.ApprovalsPage })),
+);
+const MatchCardPage = lazy(() =>
+  import('./MatchCardPage').then((m) => ({ default: m.MatchCardPage })),
+);
 
 export const featureRoutes: FeatureRoute[] = [
   {

@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import CurrentUserDep, SessionDep, require_roles
+from app.core.rate_limit import enforce_rate_limit
 from app.models.enums import Role
 from app.models.verification import ReunificationStatus
 from app.schemas.auth import CurrentUser
@@ -26,8 +27,8 @@ Lead = Annotated[CurrentUser, Depends(require_roles(Role.ADMIN, Role.COORDINATOR
 async def list_reunifications(
     user: CurrentUserDep,
     session: SessionDep,
-    camp_id: uuid.UUID | None = Query(default=None),
-    status: ReunificationStatus | None = Query(default=None),
+    camp_id: Annotated[uuid.UUID | None, Query()] = None,
+    status: Annotated[ReunificationStatus | None, Query()] = None,
 ) -> Envelope[list[ReunificationSummaryOut]]:
     rows = await service.list_reunifications(
         session, user, camp_id=camp_id, status_filter=status
@@ -42,6 +43,7 @@ async def complete_handover(
     user: CurrentUserDep,
     session: SessionDep,
 ) -> Envelope[ReunificationActionOut]:
+    enforce_rate_limit(f"handover:user:{user.id}", capacity=20)
     reun = await service.complete_handover(session, user, reunification_id, payload.pickup_code)
     return Envelope(data=ReunificationActionOut.model_validate(reun, from_attributes=True))
 

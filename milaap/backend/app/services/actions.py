@@ -7,6 +7,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.security import keyed_hash
 from app.models.agent import MatchCandidate, MatchStatus
 from app.models.camp import Camp
@@ -143,11 +144,12 @@ async def execute_reunification_approval(
             "meet_at": meet_at.isoformat(),
         },
     )
+    check_hours = get_settings().reunification_check_hours
     await jobs.enqueue(
         session,
         "reunification.check",
         {"reunification_id": str(reunification.id)},
-        run_after=meet_at + timedelta(hours=24),
+        run_after=meet_at + timedelta(hours=check_hours),
     )
     await session.flush()
     await event_bus.publish(

@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 
 from app.api.deps import CurrentUserDep, SessionDep, require_roles
 from app.models.enums import Role
@@ -16,6 +16,7 @@ from app.schemas.agents import (
 from app.schemas.auth import CurrentUser
 from app.schemas.common import Envelope
 from app.services import agents_api as service
+from app.services.run_log import export_case_run_log
 
 router = APIRouter(tags=["agents"])
 Lead = Annotated[CurrentUser, Depends(require_roles(Role.ADMIN, Role.COORDINATOR))]
@@ -62,3 +63,15 @@ async def rerun_match(
     case_id: uuid.UUID, user: Lead, session: SessionDep
 ) -> Envelope[EnqueuedJobOut]:
     return Envelope(data=await service.rerun_match(session, user, case_id))
+
+
+@router.get("/cases/{case_id}/run-log.md")
+async def download_run_log(
+    case_id: uuid.UUID, _user: Lead, session: SessionDep
+) -> Response:
+    markdown = await export_case_run_log(session, case_id)
+    return Response(
+        content=markdown,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="run-log-{case_id}.md"'},
+    )

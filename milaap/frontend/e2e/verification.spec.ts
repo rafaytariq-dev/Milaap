@@ -18,7 +18,7 @@ test('full verification, coordinator approval, handover and rejection flow (scri
   const token = await phone.evaluate(
     () => sessionStorage.getItem('milaap_token') || localStorage.getItem('milaap_token') || '',
   );
-  const auth = token ? { Authorization: `Bearer ${token}` } : {};
+  const auth: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
   // Find seeded Ali's private fact ID
   const fpList = (await (

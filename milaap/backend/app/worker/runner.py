@@ -23,10 +23,16 @@ def _register_handlers() -> None:
     import app.agents.verification.agent
     import app.services.matcher
     import app.services.messaging
+    import app.services.privacy
     import app.services.reunifications  # noqa: F401
 
 
 logger = logging.getLogger(__name__)
+_last_heartbeat: datetime | None = None
+
+
+def get_worker_heartbeat() -> datetime | None:
+    return _last_heartbeat
 
 
 async def _claim() -> Job | None:
@@ -113,36 +119,42 @@ async def run_once() -> bool:
     return True
 
 
-async def _ensure_expire_scheduled() -> None:
+async def _ensure_periodic_jobs() -> None:
     now = datetime.now(UTC)
     async with get_sessionmaker()() as session, session.begin():
-        existing = await session.scalar(
-            select(Job.id)
-            .where(
-                Job.type == "verify.expire",
-                or_(Job.status == JobStatus.QUEUED, Job.status == JobStatus.RUNNING),
-            )
-            .limit(1)
-        )
-        if existing is None:
-            session.add(
-                Job(
-                    type="verify.expire",
-                    payload={},
-                    status=JobStatus.QUEUED,
-                    run_after=now + timedelta(minutes=10),
+        for job_type, delay in (
+            ("verify.expire", timedelta(minutes=10)),
+            ("privacy.purge", timedelta(hours=24)),
+        ):
+            existing = await session.scalar(
+                select(Job.id)
+                .where(
+                    Job.type == job_type,
+                    or_(Job.status == JobStatus.QUEUED, Job.status == JobStatus.RUNNING),
                 )
+                .limit(1)
             )
+            if existing is None:
+                session.add(
+                    Job(
+                        type=job_type,
+                        payload={},
+                        status=JobStatus.QUEUED,
+                        run_after=now + delay,
+                    )
+                )
 
 
 async def run(stop: asyncio.Event) -> None:
+    global _last_heartbeat
     last_expire_check = 0.0
     while not stop.is_set():
+        _last_heartbeat = datetime.now(UTC)
         now_mono = time.monotonic()
         if now_mono - last_expire_check >= 60.0:
             last_expire_check = now_mono
             with contextlib.suppress(Exception):
-                await _ensure_expire_scheduled()
+                await _ensure_periodic_jobs()
         if not await run_once():
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=get_settings().worker_poll_seconds)

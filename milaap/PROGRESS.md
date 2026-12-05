@@ -45,3 +45,13 @@ branch: create `test` from `main` in the Neon console, paste its direct URL into
 | `POST /api/v1/auth/login` | Done | Done (`LoginPage`) | Yes: Playwright (success, wrong password) |
 | `GET /api/v1/auth/me` | Done | Done (`AuthProvider`) | Backend + unit tests (stored token loads the user) |
 | `GET /api/v1/camps` | Done | Used from Iteration 2 | Backend tests |
+
+## Iteration 5 & 6 (v0.5.0, v0.6.0)
+
+- [x] Migration `0007_verification` (`verifications`, `approvals`, `reunifications`) applied to Neon `main`
+- [x] Verification Agent, leak check (`check_question_leak`), deterministic grading (`grade_claim`), expiry (`verify.expire`)
+- [x] Coordinator approvals, under-5 two-coordinator rule, deterministic action executor, camp desk handover
+- [x] Frontend `/approvals`, `/matches/:id`, Case verification timeline, Handover banner, 7-lane Desk
+- [x] Invariants (`check_invariants`), `privacy.purge`, rate limits, security headers, prod checks, circuit breaker
+- [x] `/admin` System tab, `demo_reset.py`, `SCRIPTED_SCENARIO=demo`, `export_run_log.py`, `/about` page, `React.lazy`
+- [ ] Manual end-to-end verification with real Gemini & SMS gateway (`docs/demo-checklist.md`)

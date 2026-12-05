@@ -2,6 +2,33 @@
 
 All notable changes to Milaap are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-05
+
+Iteration 6: full integration, hardening, and demo readiness.
+
+### Added
+
+- Inbound SMS routing matrix and `check_invariants` / `assert_invariants` consistency checks (`GET /api/v1/admin/invariants` in `test` mode).
+- Daily `privacy.purge` retention job and manual `POST /api/v1/admin/purge` endpoint.
+- In-memory token-bucket rate limits (`app/core/rate_limit.py`) on login, SMS webhook, test-phone inbound, match decisions, and handover endpoints with `Retry-After`.
+- Security headers (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Cache-Control: no-store` on authenticated responses), request body size limits (64 KB / 16 KB webhook), and strict `APP_ENV=production` startup checks.
+- 5-minute LLM `CircuitBreaker`, `LLM_DAILY_TOKEN_BUDGET`, `LLM_MAX_RUNS_PER_CASE_PER_HOUR`, and worker heartbeat in `GET /api/v1/health`.
+- Admin Operations `/admin` **System** tab (`GET /api/v1/admin/system`, `POST /api/v1/admin/jobs/{id}/retry`).
+- Demo readiness: `scripts/demo_reset.py`, offline `SCRIPTED_SCENARIO=demo`, `scripts/export_run_log.py`, `GET /api/v1/cases/{id}/run-log.md`, and **Download run log** button.
+- Public `/about` page with flow diagram and data privacy notice; route-level `React.lazy` code splitting.
+
+## [0.5.0] - 2026-12-05
+
+Iteration 5: Verification Agent, coordinator approval, and reunification.
+
+### Added
+
+- Migration `0007_verification` (`verifications`, `approvals`, `reunifications`).
+- Verification Agent (`app/agents/verification/`) with pre-send `check_question_leak`, deterministic `grade_claim`, rejection cascade, and 24-hour `verify.expire`.
+- Coordinator approvals (`GET /api/v1/approvals`, `GET /api/v1/matches/{id}`, `POST /api/v1/matches/{id}/decision`) with under-5 two-coordinator rule and deterministic `execute_reunification_approval`.
+- Camp desk handover (`GET /api/v1/reunifications`, `complete`, `cancel`, `reunification.check` no-show) with hashed 6-digit pickup codes and 5-attempt lockout.
+- Frontend `/approvals` queue with live count badge, `/matches/:id` Match Card, Handover banner, and 7-lane Desk.
+
 ## [Unreleased] - Shared kernel
 
 Groundwork for Iterations 2 and 3, built in parallel against [docs/CONTRACT.md](docs/CONTRACT.md).

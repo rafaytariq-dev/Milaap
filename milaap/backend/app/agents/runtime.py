@@ -7,15 +7,15 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.guards import RunGuardState, check_tool_call, sanitize_payload
-from app.agents.llm import ModelClient, ModelUnavailable, get_model
+from app.agents.llm import ModelClient, ModelUnavailable, get_model, get_primary_circuit
 from app.core.config import Settings, get_settings
 from app.models.agent import AgentName, AgentRun, AgentRunStatus, AgentStep, AgentStepKind
 from app.models.contact import Contact
@@ -223,6 +223,25 @@ async def run_agent(
 
     async with sessionmaker() as session, session.begin():
         _status, opted_out = await _load_case_status(session, case_id)
+        hour_ago = datetime.now(UTC) - timedelta(hours=1)
+        recent_runs = int(
+            await session.scalar(
+                select(func.count(AgentRun.id)).where(
+                    AgentRun.missing_report_id == case_id,
+                    AgentRun.started_at >= hour_ago,
+                )
+            )
+            or 0
+        )
+        today_start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+        tokens_today = int(
+            await session.scalar(
+                select(
+                    func.coalesce(func.sum(AgentRun.tokens_in + AgentRun.tokens_out), 0)
+                ).where(AgentRun.started_at >= today_start)
+            )
+            or 0
+        )
         run_row = AgentRun(
             id=run_id,
             agent=spec.name,
@@ -231,6 +250,9 @@ async def run_agent(
             status=AgentRunStatus.RUNNING,
         )
         session.add(run_row)
+
+    if tokens_today >= cfg.llm_daily_token_budget:
+        get_primary_circuit().open("daily_token_budget_exceeded")
 
     ctx = AgentContext(
         run_id=run_id,
@@ -241,6 +263,23 @@ async def run_agent(
         guard_state=RunGuardState(extra=dict(initial_extra or {})),
         contact_opted_out=opted_out,
     )
+    if recent_runs >= cfg.llm_max_runs_per_case_per_hour:
+        await _escalate_case(
+            ctx,
+            f"Hourly agent run limit ({cfg.llm_max_runs_per_case_per_hour}/h) reached.",
+            step_kind=AgentStepKind.GUARD,
+        )
+        async with sessionmaker() as session, session.begin():
+            row = await session.get(AgentRun, run_id)
+            if row is not None:
+                row.status = AgentRunStatus.ESCALATED
+                row.finished_at = datetime.now(UTC)
+                row.error = "hourly_case_run_limit_exceeded"
+        return RunOutcome(
+            run_id=run_id,
+            status=AgentRunStatus.ESCALATED,
+            error="hourly_case_run_limit_exceeded",
+        )
     await event_bus.publish(
         "agent.run",
         case_id=case_id,

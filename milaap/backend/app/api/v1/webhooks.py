@@ -4,6 +4,7 @@ from fastapi import APIRouter, Header, Request
 
 from app.api.deps import SessionDep
 from app.core.config import get_settings
+from app.core.rate_limit import enforce_rate_limit
 from app.integrations.sms_gateway import (
     DeliveryStatus,
     IncomingSms,
@@ -25,6 +26,7 @@ async def sms_webhook(
     x_signature: str | None = Header(default=None),
     x_timestamp: str | None = Header(default=None),
 ) -> Envelope[WebhookAccepted]:
+    enforce_rate_limit("webhook:sms", capacity=120)
     raw = await request.body()
     verify_webhook_signature(
         raw, x_signature, x_timestamp, get_settings().sms_webhook_secret.get_secret_value()

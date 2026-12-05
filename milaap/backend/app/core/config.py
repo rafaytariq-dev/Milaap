@@ -118,6 +118,16 @@ class Settings(BaseSettings):
     match_threshold: float = Field(default=0.70, ge=0.0, le=1.0)
     match_candidate_floor: float = Field(default=0.40, ge=0.0, le=1.0)
 
+    # Iteration 5 & 6: verification timings, budgets, production hardening and offline demo.
+    verification_expiry_hours: int = Field(default=24, ge=1)
+    reunification_check_hours: int = Field(default=24, ge=1)
+    llm_daily_token_budget: int = Field(default=500_000, ge=1000)
+    llm_max_runs_per_case_per_hour: int = Field(default=6, ge=1)
+    allow_test_page_in_production: bool = False
+    allow_scripted_in_production: bool = False
+    scripted_scenario: str = ""
+    rate_limit_enabled: bool = True
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_cors_origins(cls, value: object) -> object:
@@ -158,6 +168,22 @@ class Settings(BaseSettings):
                     )
             elif len(value) < _MIN_SECRET_LENGTH:
                 problems.append(f"{name.upper()} must be at least {_MIN_SECRET_LENGTH} characters.")
+        if self.app_env == "production":
+            if any(origin == "*" for origin in self.cors_origins):
+                problems.append("CORS_ORIGINS cannot contain '*' in production.")
+            if _is_placeholder(self.sms_webhook_secret.get_secret_value()):
+                problems.append("SMS_WEBHOOK_SECRET is missing or is a placeholder in production.")
+            if self.sms_test_page_enabled and not self.allow_test_page_in_production:
+                problems.append(
+                    "SMS_TEST_PAGE_ENABLED cannot be true in production without "
+                    "ALLOW_TEST_PAGE_IN_PRODUCTION=true."
+                )
+            if self.llm_provider == "scripted" and not self.allow_scripted_in_production:
+                problems.append(
+                    "LLM_PROVIDER=scripted cannot be used in production without "
+                    "ALLOW_SCRIPTED_IN_PRODUCTION=true."
+                )
+
         if problems:
             raise ValueError(
                 "Milaap cannot start: "

@@ -1,8 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest, apiRequestPage, toQueryString } from '../../api/client';
 import type {
+  AdminSystem,
   Camp,
   CampInput,
+  HealthWithWorker,
   StaffUser,
   UserCreateInput,
   UserFilters,
@@ -83,5 +85,45 @@ export function useResetPassword() {
         method: 'POST',
         body: { password },
       }),
+  });
+}
+
+export function useAdminSystem() {
+  return useQuery({
+    queryKey: ['admin', 'system'],
+    queryFn: ({ signal }) => apiRequest<AdminSystem>('/admin/system', { signal }),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useHealthCheck(deep = false) {
+  return useQuery({
+    queryKey: ['health', deep ? 'deep' : 'basic'],
+    queryFn: ({ signal }) =>
+      apiRequest<HealthWithWorker>(deep ? '/health?deep=true' : '/health', { signal }),
+    enabled: !deep,
+  });
+}
+
+export function useRetryDeadJob() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (jobId: string) =>
+      apiRequest<{ status: string; id: string }>(`/admin/jobs/${jobId}/retry`, {
+        method: 'POST',
+      }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'system'] });
+    },
+  });
+}
+
+export function useRunPurgeNow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiRequest<Record<string, number>>('/admin/purge', { method: 'POST' }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'system'] });
+    },
   });
 }
