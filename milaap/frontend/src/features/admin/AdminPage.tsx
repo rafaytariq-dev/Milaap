@@ -1,6 +1,9 @@
+import { Activity, Building2, Plus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError } from '../../api/client';
 import {
+  Avatar,
+  Badge,
   Button,
   Card,
   Dialog,
@@ -10,6 +13,8 @@ import {
   Pagination,
   SelectField,
   Skeleton,
+  StatusChip,
+  Tabs,
   TextArea,
   TextField,
 } from '../../components/ui';
@@ -22,47 +27,30 @@ import {
   useUpdateUser,
   useUsers,
 } from './api';
-import type { Camp, StaffUser } from './types';
 import { SystemPanel } from './SystemPanel';
+import type { Camp, StaffUser } from './types';
 
 type Tab = 'camps' | 'users' | 'system';
+
 export function AdminPage() {
   const [tab, setTab] = useState<Tab>('camps');
   return (
     <div className="space-y-5">
-      <PageHeader title="Admin" description="Manage relief camps, staff access, and operations." />
-      <div role="tablist" aria-label="Admin sections" className="flex flex-wrap gap-2">
-        <Button
-          role="tab"
-          aria-selected={tab === 'camps'}
-          variant={tab === 'camps' ? 'primary' : 'secondary'}
-          onClick={() => {
-            setTab('camps');
-          }}
-        >
-          Camps
-        </Button>
-        <Button
-          role="tab"
-          aria-selected={tab === 'users'}
-          variant={tab === 'users' ? 'primary' : 'secondary'}
-          onClick={() => {
-            setTab('users');
-          }}
-        >
-          Users
-        </Button>
-        <Button
-          role="tab"
-          aria-selected={tab === 'system'}
-          variant={tab === 'system' ? 'primary' : 'secondary'}
-          onClick={() => {
-            setTab('system');
-          }}
-        >
-          System
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Operations Console"
+        title="Admin"
+        description="Manage relief camps, staff access, and operations."
+      />
+      <Tabs
+        label="Admin sections"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'camps', label: 'Camps', icon: <Building2 className="size-4" /> },
+          { value: 'users', label: 'Users', icon: <Users className="size-4" /> },
+          { value: 'system', label: 'System', icon: <Activity className="size-4" /> },
+        ]}
+      />
       {tab === 'camps' ? <CampsPanel /> : tab === 'users' ? <UsersPanel /> : <SystemPanel />}
     </div>
   );
@@ -107,8 +95,10 @@ function CampsPanel() {
   return (
     <Card
       title="Camps"
+      subtitle={`${camps.data?.length ?? 0} relief camps configured`}
       actions={
         <Button
+          icon={<Plus className="size-4" />}
           onClick={() => {
             open(null);
           }}
@@ -120,15 +110,19 @@ function CampsPanel() {
       {camps.data?.length ? (
         <ul className="divide-y divide-line">
           {camps.data.map((camp) => (
-            <li className="flex items-center justify-between py-3" key={camp.id}>
+            <li className="flex flex-wrap items-center justify-between gap-3 py-3.5" key={camp.id}>
               <div>
-                <p className="font-medium">{camp.name}</p>
+                <p className="font-semibold text-ink">{camp.name}</p>
                 <p className="text-sm text-ink-muted">
-                  {camp.district} · {camp.address_text || 'No address'}
+                  <Badge tone="neutral" className="mr-2">
+                    {camp.district}
+                  </Badge>
+                  {camp.address_text || 'No address'}
                 </p>
               </div>
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => {
                   open(camp);
                 }}
@@ -261,7 +255,15 @@ function UsersPanel() {
   if (users.isError)
     return <ErrorState message="Could not load users." onRetry={() => void users.refetch()} />;
   return (
-    <Card title="Users" actions={<Button onClick={openCreate}>Create user</Button>}>
+    <Card
+      title="Users"
+      subtitle={`${users.data?.meta.total ?? 0} staff accounts`}
+      actions={
+        <Button icon={<Plus className="size-4" />} onClick={openCreate}>
+          Create user
+        </Button>
+      }
+    >
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <SelectField
           label="Role filter"
@@ -288,31 +290,43 @@ function UsersPanel() {
           placeholder="All camps"
         />
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left">
+      <div className="overflow-x-auto rounded-xl border border-line">
+        <table className="w-full text-left text-sm">
           <caption className="sr-only">Staff users</caption>
-          <thead>
+          <thead className="border-b border-line bg-stone/60 text-xs font-semibold tracking-wide text-ink-muted uppercase">
             <tr>
-              <th>Name</th>
-              <th>Role</th>
-              <th>Camp</th>
-              <th>Status</th>
-              <th>Actions</th>
+              <th className="px-4 py-3">Name</th>
+              <th className="px-4 py-3">Role</th>
+              <th className="px-4 py-3">Camp</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">Actions</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-line">
             {users.data?.data.map((person) => (
-              <tr className="border-t border-line" key={person.id}>
-                <td className="py-3">
-                  {person.full_name}
-                  <small className="block text-ink-muted">{person.email}</small>
+              <tr className="transition-colors hover:bg-paper/60" key={person.id}>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <Avatar name={person.full_name} size="sm" />
+                    <div>
+                      <span className="font-medium text-ink">{person.full_name}</span>
+                      <small className="block text-xs text-ink-muted">{person.email}</small>
+                    </div>
+                  </div>
                 </td>
-                <td>{person.role}</td>
-                <td>{person.camp_name || 'All camps'}</td>
-                <td>{person.is_active ? 'Active' : 'Inactive'}</td>
-                <td className="space-x-2">
+                <td className="px-4 py-3 capitalize">
+                  <Badge tone={person.role === 'admin' ? 'accent' : 'neutral'}>{person.role}</Badge>
+                </td>
+                <td className="px-4 py-3 text-ink-muted">{person.camp_name || 'All camps'}</td>
+                <td className="px-4 py-3">
+                  <StatusChip tone={person.is_active ? 'ok' : 'neutral'}>
+                    {person.is_active ? 'Active' : 'Inactive'}
+                  </StatusChip>
+                </td>
+                <td className="space-x-2 px-4 py-3 whitespace-nowrap">
                   <Button
                     variant="secondary"
+                    size="sm"
                     onClick={() =>
                       void update.mutateAsync({
                         id: person.id,
@@ -324,6 +338,7 @@ function UsersPanel() {
                   </Button>
                   <Button
                     variant="ghost"
+                    size="sm"
                     onClick={() => {
                       setPassword('');
                       setError(null);
@@ -339,12 +354,14 @@ function UsersPanel() {
         </table>
       </div>
       {users.data && (
-        <Pagination
-          page={users.data.meta.page}
-          pageSize={users.data.meta.page_size}
-          total={users.data.meta.total}
-          onPageChange={setPage}
-        />
+        <div className="mt-4">
+          <Pagination
+            page={users.data.meta.page}
+            pageSize={users.data.meta.page_size}
+            total={users.data.meta.total}
+            onPageChange={setPage}
+          />
+        </div>
       )}
       <Dialog
         open={creating}

@@ -61,7 +61,7 @@ export function FieldError({ id, children }: { id?: string; children?: string })
 
 export const controlClass = (invalid: boolean, extra?: string) =>
   cx(
-    'w-full rounded-md border bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-muted/70 disabled:cursor-not-allowed disabled:bg-paper disabled:text-ink-muted',
-    invalid ? 'border-danger' : 'border-line',
+    'min-h-11 w-full rounded-[10px] border bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted/75 transition-colors duration-150 focus:border-accent-700 focus:outline-none focus:ring-2 focus:ring-accent-700/20 disabled:cursor-not-allowed disabled:bg-stone disabled:text-ink-muted',
+    invalid ? 'border-danger focus:border-danger focus:ring-danger/20' : 'border-line-strong',
     extra,
   );

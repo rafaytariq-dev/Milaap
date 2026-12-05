@@ -65,6 +65,22 @@ describe('LoginPage', () => {
     expect(requests[0]?.body).toEqual({ email: 'Desk@Milaap.test', password: 'right-password' });
   });
 
+  it('toggles password visibility with accessible button state', async () => {
+    const { events } = renderLogin();
+    const password = screen.getByLabelText('Password');
+    expect(password).toHaveAttribute('type', 'password');
+
+    const toggle = screen.getByRole('button', { name: 'Show password' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await events.click(toggle);
+
+    expect(password).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
   it('never redirects off-site', () => {
     expect(safeNext(null)).toBe('/');
     expect(safeNext('https://evil.example')).toBe('/');

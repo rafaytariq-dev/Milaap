@@ -1,13 +1,26 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getToken } from '../../auth/token-store';
 import { caseKeys } from './api';
 
 export type LiveState = 'live' | 'reconnecting';
 
-export function useEventStream(caseId?: string): LiveState {
+export interface StreamEventData {
+  case_id?: string;
+  run_id?: string;
+  status?: string;
+  message_id?: string;
+}
+
+export function useEventStream(
+  caseId?: string,
+  onEvent?: (eventName: string, data: StreamEventData) => void,
+): LiveState {
   const client = useQueryClient();
   const [state, setState] = useState<LiveState>('reconnecting');
+  const onEventRef = useRef(onEvent);
+  onEventRef.current = onEvent;
+
   useEffect(() => {
     let stopped = false;
     let controller: AbortController | undefined;
@@ -37,12 +50,15 @@ export function useEventStream(caseId?: string): LiveState {
             buffer = blocks.pop() ?? '';
             for (const block of blocks) {
               if (!block.includes('data:')) continue;
-              const line = block.split('\n').find((part) => part.startsWith('data:'));
-              if (!line) continue;
-              const data = JSON.parse(line.slice(5).trim()) as {
-                case_id?: string;
-                run_id?: string;
-              };
+              const lines = block.split('\n');
+              const eventLine = lines.find((part) => part.startsWith('event:'));
+              const dataLine = lines.find((part) => part.startsWith('data:'));
+              if (!dataLine) continue;
+              const eventName = eventLine ? eventLine.slice(6).trim() : 'message';
+              const data = JSON.parse(dataLine.slice(5).trim()) as StreamEventData;
+              if (eventName !== 'ready') {
+                onEventRef.current?.(eventName, data);
+              }
               void client.invalidateQueries({ queryKey: caseKeys.all });
               if (data.case_id) {
                 void client.invalidateQueries({ queryKey: caseKeys.detail(data.case_id) });

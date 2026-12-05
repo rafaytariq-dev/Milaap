@@ -1,5 +1,10 @@
+import { lazy } from 'react';
 import type { FeatureRoute } from '../registry';
-import { TestPhonePage } from './TestPhonePage';
+
+const TestPhonePage = lazy(() =>
+  import('./TestPhonePage').then((m) => ({ default: m.TestPhonePage })),
+);
+
 export const featureRoutes: FeatureRoute[] = [
   {
     path: '/test-phone',

@@ -1,13 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Lock, Plus, Trash2 } from 'lucide-react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../../auth/auth-context';
-import { Button, Card, PageHeader, SelectField } from '../../components/ui';
+import { Button, Callout, Card, PageHeader, SelectField } from '../../components/ui';
 import { useCamps } from '../admin/api';
 import { useRegisterFoundPerson } from './api';
 import { applyServerErrors } from './form-errors';
 import { PersonFields } from './PersonFields';
-import { registerSchema, emptyPerson, toCreateInput, type RegisterFormValues } from './schema';
+import { emptyPerson, registerSchema, toCreateInput, type RegisterFormValues } from './schema';
 import { SecretField } from './SecretField';
 import { TopicField } from './TopicField';
 
@@ -45,6 +46,7 @@ export function RegisterFoundPage() {
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Camp Intake"
         title="Register found person"
         description="Record what is known without guessing."
       />
@@ -72,20 +74,23 @@ export function RegisterFoundPage() {
             </p>
           )}
         </Card>
-        <Card title="Private facts">
-          <p className="mb-4 text-sm text-ink-muted">
+        <Card
+          title="Private facts"
+          actions={<Lock aria-hidden="true" className="size-4 text-accent-700" />}
+        >
+          <Callout tone="privacy" className="mb-4">
             Families will be asked about the topic. The answer is stored encrypted and is never
             shown again.
-          </p>
+          </Callout>
           {factsError && (
-            <p role="alert" className="text-danger">
+            <p role="alert" className="mb-3 text-sm font-medium text-danger">
               {factsError}
             </p>
           )}
           <div className="space-y-4">
             {facts.fields.map((field, index) => (
               <div
-                className="grid gap-3 rounded border border-line p-3 sm:grid-cols-2"
+                className="grid gap-3 rounded-xl border border-line bg-paper/55 p-3.5 sm:grid-cols-2"
                 key={field.id}
               >
                 <TopicField
@@ -98,19 +103,25 @@ export function RegisterFoundPage() {
                   error={errors.facts?.[index]?.answer?.message}
                   {...register(`facts.${index}.answer`)}
                 />
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    facts.remove(index);
-                  }}
-                >
-                  Remove fact
-                </Button>
+                <div className="sm:col-span-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Trash2 className="size-3.5" />}
+                    onClick={() => {
+                      facts.remove(index);
+                    }}
+                  >
+                    Remove fact
+                  </Button>
+                </div>
               </div>
             ))}
           </div>
           <Button
             variant="secondary"
+            className="mt-3"
+            icon={<Plus className="size-4" />}
             onClick={() => {
               facts.append({ topic: '', answer: '' });
             }}
@@ -123,7 +134,7 @@ export function RegisterFoundPage() {
             {mutation.error.message}
           </p>
         )}
-        <Button type="submit" loading={mutation.isPending}>
+        <Button type="submit" size="lg" loading={mutation.isPending}>
           Register person
         </Button>
       </form>

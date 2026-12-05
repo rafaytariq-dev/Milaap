@@ -1,7 +1,10 @@
+import { Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../../auth/auth-context';
 import {
+  Avatar,
+  Card,
   EmptyState,
   ErrorState,
   PageHeader,
@@ -24,6 +27,7 @@ export function FoundListPage() {
   const page = Number(params.get('page') || 1);
   const canChooseCamp = user?.role !== 'volunteer';
   const camps = useCamps();
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const next = new URLSearchParams(params);
@@ -36,15 +40,20 @@ export function FoundListPage() {
       clearTimeout(timer);
     };
   }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const query = useFoundPersons({
     q: params.get('q') || undefined,
     camp_id: params.get('camp_id') || undefined,
     status: (params.get('status') || undefined) as
-      'in_care' | 'reunited' | 'transferred' | undefined,
+      | 'in_care'
+      | 'reunited'
+      | 'transferred'
+      | undefined,
     is_minor: params.get('minor') === 'true' ? true : undefined,
     page,
     page_size: 20,
   });
+
   function setFilter(key: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
@@ -52,56 +61,72 @@ export function FoundListPage() {
     next.delete('page');
     setParams(next);
   }
+
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Camp Care Registry"
         title="Found people"
         description="People currently safe at relief camps."
         actions={
-          <Link className="rounded bg-accent-700 px-4 py-2 text-white" to="/found/new">
+          <Link
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] bg-accent-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-accent-700"
+            to="/found/new"
+          >
+            <Plus aria-hidden="true" className="size-4" />
             Register person
           </Link>
         }
       />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <TextField
-          label="Search"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-          }}
-          placeholder="Reference or name"
-        />
-        {canChooseCamp && (
-          <SelectField
-            label="Camp"
-            value={params.get('camp_id') ?? ''}
+
+      <Card>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <TextField
+            label="Search"
+            value={search}
+            leading={<Search className="size-4" />}
             onChange={(event) => {
-              setFilter('camp_id', event.target.value);
+              setSearch(event.target.value);
             }}
-            options={(camps.data ?? []).map((camp) => ({ value: camp.id, label: camp.name }))}
-            placeholder="All camps"
+            placeholder="Reference or name"
           />
+          {canChooseCamp && (
+            <SelectField
+              label="Camp"
+              value={params.get('camp_id') ?? ''}
+              onChange={(event) => {
+                setFilter('camp_id', event.target.value);
+              }}
+              options={(camps.data ?? []).map((camp) => ({ value: camp.id, label: camp.name }))}
+              placeholder="All camps"
+            />
+          )}
+          <SelectField
+            label="Status"
+            value={params.get('status') ?? ''}
+            onChange={(event) => {
+              setFilter('status', event.target.value);
+            }}
+            options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
+            placeholder="All statuses"
+          />
+          <SelectField
+            label="Age"
+            value={params.get('minor') ?? ''}
+            onChange={(event) => {
+              setFilter('minor', event.target.value);
+            }}
+            options={[{ value: 'true', label: 'Children only' }]}
+            placeholder="All ages"
+          />
+        </div>
+        {query.data && (
+          <p className="mt-3 text-xs font-medium text-ink-muted tabular-nums">
+            {query.data.meta.total} registered record{query.data.meta.total === 1 ? '' : 's'}
+          </p>
         )}
-        <SelectField
-          label="Status"
-          value={params.get('status') ?? ''}
-          onChange={(event) => {
-            setFilter('status', event.target.value);
-          }}
-          options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
-          placeholder="All statuses"
-        />
-        <SelectField
-          label="Age"
-          value={params.get('minor') ?? ''}
-          onChange={(event) => {
-            setFilter('minor', event.target.value);
-          }}
-          options={[{ value: 'true', label: 'Children only' }]}
-          placeholder="All ages"
-        />
-      </div>
+      </Card>
+
       {query.isLoading ? (
         <Skeleton label="Loading found people" lines={6} />
       ) : query.isError ? (
@@ -117,71 +142,90 @@ export function FoundListPage() {
         />
       ) : (
         <>
-          <div className="hidden overflow-x-auto sm:block">
-            <table className="w-full text-left">
-              <caption className="sr-only">People found without their families</caption>
-              <thead>
-                <tr>
-                  <th>Reference</th>
-                  <th>Name</th>
-                  <th>Age</th>
-                  <th>Sex</th>
-                  <th>Camp</th>
-                  <th>Status</th>
-                  <th>Registered</th>
-                </tr>
-              </thead>
-              <tbody>
-                {query.data.data.map((person) => (
-                  <tr key={person.id} className="border-t border-line">
-                    <td className="py-3">
-                      <Link className="text-accent-700 underline" to={`/found/${person.id}`}>
-                        {person.ref_no}
-                      </Link>
-                    </td>
-                    <td>
-                      {person.name ? (
-                        hasUrdu(person.name) ? (
-                          <UrduText>{person.name}</UrduText>
-                        ) : (
-                          person.name
-                        )
-                      ) : (
-                        'Name unknown'
-                      )}
-                    </td>
-                    <td>{formatAge(person.approx_age, person.age_is_estimate)}</td>
-                    <td>{SEX_LABELS[person.sex]}</td>
-                    <td>{person.camp_name}</td>
-                    <td>
-                      <StatusChip tone={STATUS_TONES[person.status]}>
-                        {STATUS_LABELS[person.status]}
-                      </StatusChip>
-                    </td>
-                    <td>{formatDate(person.created_at)}</td>
+          <Card className="hidden overflow-hidden p-0 sm:block sm:p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <caption className="sr-only">People found without their families</caption>
+                <thead className="sticky top-0 border-b border-line bg-stone/60 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+                  <tr>
+                    <th className="px-4 py-3">Reference</th>
+                    <th className="px-4 py-3">Name</th>
+                    <th className="px-4 py-3">Age</th>
+                    <th className="px-4 py-3">Sex</th>
+                    <th className="px-4 py-3">Camp</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Registered</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {query.data.data.map((person) => (
+                    <tr key={person.id} className="transition-colors hover:bg-paper/70">
+                      <td className="px-4 py-3.5 font-semibold tabular-nums">
+                        <Link
+                          className="text-accent-700 underline underline-offset-2"
+                          to={`/found/${person.id}`}
+                        >
+                          {person.ref_no}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <Avatar name={person.name} fallback="FP" size="sm" />
+                          {person.name ? (
+                            hasUrdu(person.name) ? (
+                              <UrduText>{person.name}</UrduText>
+                            ) : (
+                              <span className="font-medium text-ink">{person.name}</span>
+                            )
+                          ) : (
+                            <span className="text-ink-muted">Name unknown</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 tabular-nums">
+                        {formatAge(person.approx_age, person.age_is_estimate)}
+                      </td>
+                      <td className="px-4 py-3.5 text-ink-muted">{SEX_LABELS[person.sex]}</td>
+                      <td className="px-4 py-3.5 text-ink">{person.camp_name}</td>
+                      <td className="px-4 py-3.5">
+                        <StatusChip tone={STATUS_TONES[person.status]}>
+                          {STATUS_LABELS[person.status]}
+                        </StatusChip>
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-ink-muted tabular-nums">
+                        {formatDate(person.created_at)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
           <ul className="space-y-3 sm:hidden">
             {query.data.data.map((person) => (
-              <li className="rounded border border-line bg-surface p-4" key={person.id}>
-                <Link
-                  className="font-semibold text-accent-700 underline"
-                  to={`/found/${person.id}`}
-                >
-                  {person.ref_no} · {person.name || 'Name unknown'}
-                </Link>
-                <p>
+              <li
+                className="rounded-2xl border border-line bg-surface p-4 shadow-xs"
+                key={person.id}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <Link
+                    className="font-semibold text-accent-700 underline tabular-nums"
+                    to={`/found/${person.id}`}
+                  >
+                    {person.ref_no} · {person.name || 'Name unknown'}
+                  </Link>
+                  <StatusChip tone={STATUS_TONES[person.status]}>
+                    {STATUS_LABELS[person.status]}
+                  </StatusChip>
+                </div>
+                <p className="mt-1.5 text-xs text-ink-muted">
                   {formatAge(person.approx_age, person.age_is_estimate)} · {person.camp_name}
                 </p>
-                <StatusChip tone={STATUS_TONES[person.status]}>
-                  {STATUS_LABELS[person.status]}
-                </StatusChip>
               </li>
             ))}
           </ul>
+
           <Pagination
             page={query.data.meta.page}
             pageSize={query.data.meta.page_size}

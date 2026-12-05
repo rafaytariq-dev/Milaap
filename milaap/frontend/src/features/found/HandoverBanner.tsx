@@ -1,7 +1,16 @@
+import { CalendarClock, CheckCircle2, KeyRound, MapPin, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '../../api/client';
-import { Button, Card, ConfirmDialog, StatusChip, TextArea, TextField } from '../../components/ui';
+import {
+  Button,
+  Callout,
+  Card,
+  ConfirmDialog,
+  StatusChip,
+  TextArea,
+  TextField,
+} from '../../components/ui';
 import { useCancelReunification, useCompleteHandover, useReunifications } from '../approvals/api';
 import { formatDateTime } from './labels';
 
@@ -60,86 +69,101 @@ function HandoverCard({
   return (
     <Card
       title="Reunification handover"
-      actions={
-        <StatusChip
-          tone={
-            reunification.status === 'completed'
-              ? 'ok'
-              : reunification.status === 'scheduled'
-                ? 'info'
-                : 'warn'
-          }
-        >
-          {reunification.status.replace('_', ' ')}
-        </StatusChip>
+      subtitle="Verify the family's 6-digit pickup code and ID before releasing"
+      className={
+        reunification.status === 'scheduled'
+          ? 'border-accent-600/50 bg-accent-50/35'
+          : reunification.status === 'completed'
+            ? 'border-ok/30 bg-ok-soft/40'
+            : undefined
       }
+      actions={<StatusChip status={reunification.status} />}
     >
-      <div className="space-y-3 text-sm">
-        <p>
-          Case{' '}
-          <Link
-            className="font-medium text-accent-700 underline"
-            to={`/cases/${reunification.case_id}`}
-          >
-            {reunification.case_no}
-          </Link>{' '}
-          · Meet time: <strong>{formatDateTime(reunification.meet_at)}</strong> at{' '}
-          {reunification.camp_name}
-        </p>
+      <div className="space-y-4 text-sm">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-line bg-surface p-3.5">
+          <span>
+            Case:{' '}
+            <Link
+              className="font-semibold text-accent-700 underline tabular-nums"
+              to={`/cases/${reunification.case_id}`}
+            >
+              {reunification.case_no}
+            </Link>
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-ink">
+            <CalendarClock aria-hidden="true" className="size-4 text-accent-700" />
+            <strong className="tabular-nums">{formatDateTime(reunification.meet_at)}</strong>
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-ink-muted">
+            <MapPin aria-hidden="true" className="size-4" />
+            {reunification.camp_name}
+          </span>
+        </div>
 
         {reunification.status === 'no_show' && (
-          <p role="status" className="rounded bg-amber-50 p-3 text-warn">
+          <Callout tone="warn" role="status">
             Marked as no-show (24 hours past meet time). A coordinator must review this case.
-          </p>
+          </Callout>
         )}
 
         {reunification.status === 'cancelled' && (
-          <p role="status" className="rounded bg-paper p-3 text-ink-muted">
+          <Callout tone="info" role="status">
             This scheduled reunification was cancelled.
-          </p>
+          </Callout>
         )}
 
         {(reunification.status === 'completed' || completedMsg) && (
-          <p role="status" className="rounded bg-accent-50 p-3 text-accent-700">
-            {completedMsg ??
-              `Handover completed${reunification.completed_at ? ` on ${formatDateTime(reunification.completed_at)}` : ''}.`}
-          </p>
+          <Callout tone="ok" role="status">
+            <span className="inline-flex items-center gap-2 font-medium">
+              <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+              {completedMsg ??
+                `Handover completed${reunification.completed_at ? ` on ${formatDateTime(reunification.completed_at)}` : ''}.`}
+            </span>
+          </Callout>
         )}
 
         {reunification.status === 'scheduled' && (
           <>
             {reunification.failed_code_attempts >= 5 ? (
-              <p role="alert" className="rounded bg-red-50 p-3 text-danger">
-                Handover locked after 5 failed pickup code attempts. A coordinator must review this
-                case.
-              </p>
+              <Callout tone="danger" role="alert" title="Handover locked">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldAlert aria-hidden="true" className="size-4 shrink-0" />
+                  Handover locked after 5 failed pickup code attempts. A coordinator must review this
+                  case.
+                </span>
+              </Callout>
             ) : (
               <form className="space-y-3" onSubmit={(e) => void handleComplete(e)}>
-                <TextField
-                  label="6-digit pickup code"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={6}
-                  placeholder="123456"
-                  value={code}
-                  error={codeError ?? undefined}
-                  onChange={(e) => {
-                    setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
-                  }}
-                />
+                <div className="max-w-xs">
+                  <TextField
+                    label="6-digit pickup code"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    placeholder="123456"
+                    leading={<KeyRound className="size-4" />}
+                    className="font-mono"
+                    value={code}
+                    error={codeError ?? undefined}
+                    onChange={(e) => {
+                      setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    }}
+                  />
+                </div>
                 {reunification.failed_code_attempts > 0 && !codeError && (
-                  <p className="text-xs text-warn">
+                  <p className="text-xs font-medium text-warn tabular-nums">
                     {5 - reunification.failed_code_attempts} attempt(s) remaining.
                   </p>
                 )}
-                <div className="flex flex-wrap gap-2">
-                  <Button type="submit" loading={complete.isPending}>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button type="submit" size="lg" loading={complete.isPending}>
                     Complete handover
                   </Button>
                   {isLead && (
                     <Button
                       type="button"
                       variant="danger"
+                      size="lg"
                       onClick={() => {
                         setCancelOpen(true);
                       }}

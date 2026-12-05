@@ -2,8 +2,16 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { z } from 'zod';
-import { Button, Card, PageHeader, SelectField, TextArea, TextField } from '../../components/ui';
 import { ApiError } from '../../api/client';
+import {
+  Button,
+  Callout,
+  Card,
+  PageHeader,
+  SelectField,
+  TextArea,
+  TextField,
+} from '../../components/ui';
 import { useCreateCase } from './api';
 
 const schema = z.object({
@@ -30,6 +38,7 @@ const schema = z.object({
   notes: z.string().max(2000).optional(),
 });
 type Values = z.infer<typeof schema>;
+
 export function NewCasePage() {
   const navigate = useNavigate();
   const mutation = useCreateCase();
@@ -55,14 +64,19 @@ export function NewCasePage() {
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Walk-in Intake"
         title="New report"
-        description="Register a walk-in report and queue an acknowledgement."
+        description="Register a walk-in report and queue an acknowledgement SMS to the family."
       />
-      <Card>
+      <Callout tone="privacy">
+        Reporter phone numbers are encrypted at rest and masked on screen by default.
+      </Callout>
+      <Card title="Missing person details">
         <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>
           <TextField
             label="Phone"
             requiredMark
+            placeholder="03001234567"
             error={errors.phone?.message}
             {...register('phone')}
           />
@@ -95,9 +109,11 @@ export function NewCasePage() {
               {mutation.error.message}
             </p>
           )}
-          <Button type="submit" loading={mutation.isPending}>
-            Create report
-          </Button>
+          <div className="sm:col-span-2">
+            <Button type="submit" size="lg" loading={mutation.isPending}>
+              Create report
+            </Button>
+          </div>
         </form>
       </Card>
     </div>

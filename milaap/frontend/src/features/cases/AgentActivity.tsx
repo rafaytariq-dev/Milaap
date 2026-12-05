@@ -1,24 +1,30 @@
+import {
+  AlertTriangle,
+  Bot,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Cpu,
+  ListChecks,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+  Wrench,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../auth/auth-context';
 import {
+  Badge,
   Button,
+  Callout,
   Card,
   EmptyState,
   ErrorState,
   Skeleton,
   StatusChip,
-  type StatusTone,
 } from '../../components/ui';
 import { useCaseRuns, useRerunIntake, useRerunMatch, useRunDetail } from './api';
-import type { AgentRun, AgentRunStatus, AgentStep } from './types';
-
-const runTones: Record<AgentRunStatus, StatusTone> = {
-  running: 'info',
-  succeeded: 'ok',
-  escalated: 'warn',
-  failed: 'danger',
-  fallback: 'warn',
-};
+import type { AgentRun, AgentStep } from './types';
 
 const FIELD_LABELS: Record<string, string> = {
   name: 'Name',
@@ -54,7 +60,7 @@ const TOOL_LABELS: Record<string, string> = {
   extract_claim: 'Extracted family claim',
   submit_for_grading: 'Graded claim',
   propose_match: 'Proposed match for approval',
-  reject_candidate: 'Rejected candidate',
+  reject_candidate: 'Rejected possible match',
   escalate: 'Escalated to coordinator',
   finish: 'Finished run',
 };
@@ -82,14 +88,38 @@ function formatValue(value: unknown): string {
   return asText(value, '');
 }
 
+function StepIcon({ kind }: { kind: AgentStep['kind'] }) {
+  switch (kind) {
+    case 'plan':
+      return <ListChecks aria-hidden="true" className="size-3.5 text-agent" />;
+    case 'guard':
+      return <ShieldAlert aria-hidden="true" className="size-3.5 text-warn" />;
+    case 'fallback':
+      return <Cpu aria-hidden="true" className="size-3.5 text-warn" />;
+    case 'error':
+      return <AlertTriangle aria-hidden="true" className="size-3.5 text-danger" />;
+    case 'tool_result':
+      return <CheckCircle2 aria-hidden="true" className="size-3.5 text-ok" />;
+    case 'model_output':
+      return <Sparkles aria-hidden="true" className="size-3.5 text-agent" />;
+    default:
+      return <Wrench aria-hidden="true" className="size-3.5 text-accent-700" />;
+  }
+}
+
 function StepDetails({ step }: { step: AgentStep }) {
   const payload = step.payload;
 
   if (step.kind === 'plan' && Array.isArray(payload.steps)) {
     return (
-      <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
+      <ol className="mt-2 space-y-1.5 text-sm">
         {(payload.steps as unknown[]).map((item, idx) => (
-          <li key={idx}>{asText(item, '')}</li>
+          <li key={idx} className="flex items-start gap-2">
+            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-agent-soft text-[11px] font-bold text-agent tabular-nums">
+              {idx + 1}
+            </span>
+            <span>{asText(item, '')}</span>
+          </li>
         ))}
       </ol>
     );
@@ -97,8 +127,8 @@ function StepDetails({ step }: { step: AgentStep }) {
 
   if (step.kind === 'guard') {
     return (
-      <p className="mt-1 text-sm font-medium">
-        Blocked: {asText(payload.reason, 'Refused by guard')}
+      <p className="mt-1.5 text-sm font-medium text-warn">
+        Blocked: {asText(payload.reason, 'Refused by safety rule')}
       </p>
     );
   }
@@ -143,11 +173,11 @@ function StepDetails({ step }: { step: AgentStep }) {
     );
     if (!entries.length) return null;
     return (
-      <dl className="mt-1 space-y-1 text-sm">
+      <dl className="mt-1.5 space-y-1 text-sm">
         {entries.map(([key, value]) => (
           <div key={key} className="flex flex-wrap gap-x-2">
             <dt className="font-medium text-ink-muted">{FIELD_LABELS[key] ?? key}:</dt>
-            <dd className="break-words">{formatValue(value)}</dd>
+            <dd className="break-words text-ink">{formatValue(value)}</dd>
           </div>
         ))}
       </dl>
@@ -190,25 +220,31 @@ function RunTimeline({ run }: { run: AgentRun }) {
     return <p className="text-sm text-ink-muted">Waiting for first step…</p>;
   }
   return (
-    <ol className="space-y-2 border-l-2 border-line pl-4" aria-live="polite">
+    <ol className="space-y-2.5 border-l-2 border-agent/25 pl-4" aria-live="polite">
       {steps.map((step) => {
         const isGuard = step.kind === 'guard';
         const isFallback = step.kind === 'fallback';
         const isError = step.kind === 'error';
         const boxClass = isGuard
-          ? 'border-amber-300 bg-amber-50 text-amber-950'
+          ? 'border-warn/40 bg-warn-soft'
           : isFallback
-            ? 'border-amber-200 bg-amber-50/60'
+            ? 'border-warn/30 bg-warn-soft/60'
             : isError
-              ? 'border-red-300 bg-red-50'
-              : 'border-line bg-paper';
+              ? 'border-danger/35 bg-danger-soft'
+              : 'border-line bg-surface';
         return (
-          <li key={step.id} className={`rounded border p-2.5 ${boxClass}`}>
+          <li key={step.id} className={`rounded-xl border p-3 ${boxClass}`}>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold">
-                {step.seq}. {TOOL_LABELS[step.name] ?? step.name.replaceAll('_', ' ')}
+              <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                <StepIcon kind={step.kind} />
+                <span>
+                  {step.seq}.{' '}
+                  {isGuard
+                    ? 'Blocked by safety rule'
+                    : (TOOL_LABELS[step.name] ?? step.name.replaceAll('_', ' '))}
+                </span>
               </span>
-              <span className="text-ink-muted">
+              <span className="text-ink-muted tabular-nums">
                 {step.kind.replaceAll('_', ' ')}
                 {step.duration_ms !== null ? ` · ${step.duration_ms} ms` : ''}
               </span>
@@ -233,6 +269,8 @@ export function AgentActivity({ caseId }: { caseId: string }) {
     <div className="flex flex-wrap gap-2">
       <Button
         variant="secondary"
+        size="sm"
+        icon={<RefreshCw className="size-3.5" />}
         loading={rerunIntake.isPending}
         onClick={() => void rerunIntake.mutateAsync()}
       >
@@ -240,6 +278,8 @@ export function AgentActivity({ caseId }: { caseId: string }) {
       </Button>
       <Button
         variant="secondary"
+        size="sm"
+        icon={<RefreshCw className="size-3.5" />}
         loading={rerunMatch.isPending}
         onClick={() => void rerunMatch.mutateAsync()}
       >
@@ -274,6 +314,7 @@ export function AgentActivity({ caseId }: { caseId: string }) {
     return (
       <Card title="Agent activity" actions={actions}>
         <EmptyState
+          icon={<Bot className="size-5 text-agent" />}
           title="The agent has not run on this case yet"
           description="Inbound SMS messages automatically start the Intake Agent."
         />
@@ -284,32 +325,37 @@ export function AgentActivity({ caseId }: { caseId: string }) {
   const earlier = runs.slice(1);
 
   return (
-    <Card title="Agent activity" actions={actions}>
+    <Card
+      title={
+        <span className="inline-flex items-center gap-2">
+          <span>Agent activity</span>
+          <Badge tone="agent" icon={<Bot className="size-3" />}>
+            AI trace
+          </Badge>
+        </span>
+      }
+      actions={actions}
+    >
       {isScripted && (
-        <p
-          role="status"
-          className="mb-3 rounded border border-warn bg-amber-50 p-2 text-xs font-medium text-warn"
-        >
+        <Callout tone="warn" role="status" className="mb-4">
           Scripted demo model — not live AI
-        </p>
+        </Callout>
       )}
       <div className="space-y-4">
-        <div className="space-y-2 rounded border border-line bg-paper p-3">
+        <div className="space-y-3 rounded-xl border border-agent/20 bg-agent-soft/40 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold capitalize">{latest.agent} agent</span>
-              <StatusChip tone={runTones[latest.status]}>
-                {latest.status.replaceAll('_', ' ')}
-              </StatusChip>
+              <span className="font-semibold text-ink capitalize">{latest.agent} agent</span>
+              <StatusChip status={latest.status} />
               {latest.status === 'fallback' && (
                 <StatusChip tone="warn">Fallback mode: model unavailable</StatusChip>
               )}
             </div>
-            <span className="text-xs text-ink-muted">
+            <span className="text-xs font-medium text-ink-muted tabular-nums">
               {formatDuration(latest.started_at, latest.finished_at)}
             </span>
           </div>
-          <p className="text-xs text-ink-muted">
+          <p className="text-xs text-ink-muted tabular-nums">
             {latest.provider && latest.model
               ? `${latest.provider} · ${latest.model}`
               : 'Deterministic fallback'}{' '}
@@ -320,26 +366,32 @@ export function AgentActivity({ caseId }: { caseId: string }) {
 
         {earlier.length > 0 && (
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            <h3 className="text-xs font-semibold tracking-wide text-ink-muted uppercase">
               Earlier runs ({earlier.length})
             </h3>
             <ul className="space-y-2">
               {earlier.map((run) => {
                 const isOpen = expandedRunId === run.id;
                 return (
-                  <li key={run.id} className="rounded border border-line p-2.5">
+                  <li key={run.id} className="rounded-xl border border-line bg-paper/50 p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2 text-sm">
                         <span className="font-medium capitalize">{run.agent}</span>
-                        <StatusChip tone={runTones[run.status]}>
-                          {run.status.replaceAll('_', ' ')}
-                        </StatusChip>
+                        <StatusChip status={run.status} />
                         {run.status === 'fallback' && (
                           <StatusChip tone="warn">Fallback mode: model unavailable</StatusChip>
                         )}
                       </div>
                       <Button
                         variant="ghost"
+                        size="sm"
+                        icon={
+                          isOpen ? (
+                            <ChevronDown className="size-3.5" />
+                          ) : (
+                            <ChevronRight className="size-3.5" />
+                          )
+                        }
                         onClick={() => {
                           setExpandedRunId(isOpen ? null : run.id);
                         }}

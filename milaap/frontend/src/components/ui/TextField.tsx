@@ -11,6 +11,8 @@ import { cx } from './cx';
 
 export type TextFieldProps = FieldChrome &
   Omit<ComponentProps<'input'>, 'children'> & {
+    /** Optional decorative icon placed inside the left edge of the input. */
+    leading?: ReactNode;
     /** Rendered after the input inside the same row, e.g. a show/hide toggle. */
     trailing?: ReactNode;
   };
@@ -22,6 +24,7 @@ export function TextField({
   requiredMark,
   id,
   className,
+  leading,
   trailing,
   ...props
 }: TextFieldProps) {
@@ -33,13 +36,23 @@ export function TextField({
       </FieldLabel>
       <FieldHint id={ids.hintId}>{hint}</FieldHint>
       <div className="flex items-stretch gap-2">
-        <input
-          id={ids.controlId}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={ids.describedBy}
-          className={controlClass(Boolean(error))}
-          {...props}
-        />
+        <div className="relative flex-1">
+          {leading && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-ink-muted"
+            >
+              {leading}
+            </span>
+          )}
+          <input
+            id={ids.controlId}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={ids.describedBy}
+            className={controlClass(Boolean(error), leading ? 'pl-10' : undefined)}
+            {...props}
+          />
+        </div>
         {trailing}
       </div>
       <FieldError id={ids.errorId}>{error}</FieldError>
