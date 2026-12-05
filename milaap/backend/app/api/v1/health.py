@@ -2,12 +2,13 @@
 
 import logging
 import time
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 
 from app import __version__
 from app.agents.llm import get_model
@@ -16,6 +17,8 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.db.session import get_engine
 from app.models.enums import Role
+from app.models.job import Job
+from app.worker.runner import get_worker_heartbeat
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +45,14 @@ class SmsGatewayHealth(BaseModel):
     test_page_enabled: bool
 
 
+class WorkerHealth(BaseModel):
+    enabled: bool
+    last_heartbeat: datetime | None = None
+    queued: int = 0
+    running: int = 0
+    dead: int = 0
+
+
 class Health(BaseModel):
     status: Literal["ok", "degraded"]
     version: str
@@ -49,6 +60,7 @@ class Health(BaseModel):
     database: DatabaseHealth
     llm: LlmHealth
     sms_gateway: SmsGatewayHealth
+    worker: WorkerHealth
 
 
 class HealthResponse(BaseModel):
@@ -94,6 +106,15 @@ async def health(
             raise AppError("forbidden", "You don't have permission to do that.", 403)
         reachable = await _check_llm_reachable()
     database = await _check_database()
+    job_counts: dict[str, int] = {}
+    if database.ok:
+        try:
+            rows = (
+                await session.execute(select(Job.status, func.count(Job.id)).group_by(Job.status))
+            ).all()
+            job_counts = {status.value: int(cnt) for status, cnt in rows}
+        except Exception:
+            job_counts = {}
     return HealthResponse(
         data=Health(
             status="ok" if database.ok else "degraded",
@@ -110,6 +131,13 @@ async def health(
             sms_gateway=SmsGatewayHealth(
                 configured=settings.sms_gateway_configured,
                 test_page_enabled=settings.sms_test_page_enabled,
+            ),
+            worker=WorkerHealth(
+                enabled=settings.worker_enabled,
+                last_heartbeat=get_worker_heartbeat(),
+                queued=job_counts.get("queued", 0),
+                running=job_counts.get("running", 0),
+                dead=job_counts.get("dead", 0),
             ),
         )
     )

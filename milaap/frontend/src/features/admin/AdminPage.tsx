@@ -23,14 +23,15 @@ import {
   useUsers,
 } from './api';
 import type { Camp, StaffUser } from './types';
+import { SystemPanel } from './SystemPanel';
 
-type Tab = 'camps' | 'users';
+type Tab = 'camps' | 'users' | 'system';
 export function AdminPage() {
   const [tab, setTab] = useState<Tab>('camps');
   return (
     <div className="space-y-5">
-      <PageHeader title="Admin" description="Manage relief camps and staff access." />
-      <div role="tablist" aria-label="Admin sections" className="flex gap-2">
+      <PageHeader title="Admin" description="Manage relief camps, staff access, and operations." />
+      <div role="tablist" aria-label="Admin sections" className="flex flex-wrap gap-2">
         <Button
           role="tab"
           aria-selected={tab === 'camps'}
@@ -51,8 +52,18 @@ export function AdminPage() {
         >
           Users
         </Button>
+        <Button
+          role="tab"
+          aria-selected={tab === 'system'}
+          variant={tab === 'system' ? 'primary' : 'secondary'}
+          onClick={() => {
+            setTab('system');
+          }}
+        >
+          System
+        </Button>
       </div>
-      {tab === 'camps' ? <CampsPanel /> : <UsersPanel />}
+      {tab === 'camps' ? <CampsPanel /> : tab === 'users' ? <UsersPanel /> : <SystemPanel />}
     </div>
   );
 }

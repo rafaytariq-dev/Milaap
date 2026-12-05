@@ -1,0 +1,104 @@
+{
+  "replies": [
+    {
+      "tool_calls": [
+        {
+          "id": "demo-i1",
+          "name": "record_plan",
+          "arguments_json": "{\"steps\": [\"Extract missing child details\", \"Ask missing age\"]}"
+        },
+        {
+          "id": "demo-i2",
+          "name": "update_report",
+          "arguments_json": "{\"name\": \"Ali\", \"sex\": \"male\", \"origin_village\": \"Johi\", \"clothing\": \"neeli shirt\", \"confidence\": 0.9}"
+        },
+        {
+          "id": "demo-i3",
+          "name": "ask_followup",
+          "arguments_json": "{\"question_key\": \"age\", \"text\": \"Milaap: Ali ki taqreeban umar kitni hai?\"}"
+        },
+        {
+          "id": "demo-i4",
+          "name": "finish",
+          "arguments_json": "{\"outcome\": \"waiting_for_reply\", \"note\": \"Asked age\"}"
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "demo-i5",
+          "name": "record_plan",
+          "arguments_json": "{\"steps\": [\"Save age\", \"Mark ready for search\"]}"
+        },
+        {
+          "id": "demo-i6",
+          "name": "update_report",
+          "arguments_json": "{\"age_years\": 9, \"confidence\": 0.95}"
+        },
+        {
+          "id": "demo-i7",
+          "name": "mark_ready_for_search",
+          "arguments_json": "{\"summary\": \"Ali 9yo from Johi in blue shirt\"}"
+        },
+        {
+          "id": "demo-i8",
+          "name": "finish",
+          "arguments_json": "{\"outcome\": \"ready_for_search\", \"note\": \"Ready for matching\"}"
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "demo-v1",
+          "name": "record_plan",
+          "arguments_json": "{\"steps\": [\"Select private fact\", \"Send verification question\"]}"
+        },
+        {
+          "id": "demo-v2",
+          "name": "send_verification_question",
+          "arguments_json": "{\"text\": \"Ali ki choti behan ka naam kya hai?\"}"
+        },
+        {
+          "id": "demo-v3",
+          "name": "finish",
+          "arguments_json": "{\"outcome\": \"waiting_for_reply\", \"note\": \"Asked verification question\"}"
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "demo-v4",
+          "name": "record_plan",
+          "arguments_json": "{\"steps\": [\"Extract claim\", \"Submit for grading\"]}"
+        },
+        {
+          "id": "demo-v5",
+          "name": "extract_claim",
+          "arguments_json": "{\"claimed_value\": \"Sana\", \"confidence\": 0.99, \"evidence\": \"Sana\"}"
+        },
+        {
+          "id": "demo-v6",
+          "name": "submit_for_grading",
+          "arguments_json": "{}"
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "demo-v7",
+          "name": "propose_match",
+          "arguments_json": "{\"summary\": \"Private fact matched\"}"
+        },
+        {
+          "id": "demo-v8",
+          "name": "finish",
+          "arguments_json": "{\"outcome\": \"proposed\", \"note\": \"Proposed for coordinator approval\"}"
+        }
+      ]
+    }
+  ]
+}

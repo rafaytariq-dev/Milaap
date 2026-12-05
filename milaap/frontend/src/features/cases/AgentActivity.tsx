@@ -268,6 +268,7 @@ export function AgentActivity({ caseId }: { caseId: string }) {
   }
 
   const runs = runsQuery.data ?? [];
+  const isScripted = runs.some((r) => r.provider === 'scripted');
   const latest = runs[0];
   if (!latest) {
     return (
@@ -284,6 +285,14 @@ export function AgentActivity({ caseId }: { caseId: string }) {
 
   return (
     <Card title="Agent activity" actions={actions}>
+      {isScripted && (
+        <p
+          role="status"
+          className="mb-3 rounded border border-warn bg-amber-50 p-2 text-xs font-medium text-warn"
+        >
+          Scripted demo model — not live AI
+        </p>
+      )}
       <div className="space-y-4">
         <div className="space-y-2 rounded border border-line bg-paper p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

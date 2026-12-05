@@ -1,5 +1,13 @@
+import { lazy } from 'react';
 import type { FeatureRoute } from '../registry';
-import { AdminPage } from './AdminPage';
+
+const AdminPage = lazy(() => import('./AdminPage').then((m) => ({ default: m.AdminPage })));
+
 export const featureRoutes: FeatureRoute[] = [
-  { path: '/admin', element: <AdminPage />, roles: ['admin'], nav: { label: 'Admin', order: 90 } },
+  {
+    path: '/admin',
+    element: <AdminPage />,
+    roles: ['admin'],
+    nav: { label: 'Admin', order: 90 },
+  },
 ];

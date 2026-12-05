@@ -10,6 +10,7 @@ from app.agents.llm import ModelReply, ToolCall, load_scripted_replies
 from app.api.deps import SessionDep, require_roles
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.rate_limit import enforce_rate_limit
 from app.core.security import keyed_hash
 from app.models.enums import Role
 from app.models.message import MessageChannel
@@ -35,6 +36,7 @@ async def inbound(
     body: InboundTest, _user: Admin, session: SessionDep
 ) -> Envelope[dict[str, bool]]:
     _enabled()
+    enforce_rate_limit("test_phone:inbound", capacity=30)
     await receive_inbound(
         session, body.from_, body.text, f"test-{secrets.token_urlsafe(16)}", MessageChannel.TEST
     )

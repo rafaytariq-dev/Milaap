@@ -58,7 +58,10 @@ def error_response(
 
 async def _app_error_handler(_request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, AppError)
-    return error_response(exc.status_code, exc.code, exc.message, exc.details)
+    headers: dict[str, str] | None = None
+    if exc.status_code == 429 and isinstance(exc.details, dict) and "retry_after" in exc.details:
+        headers = {"Retry-After": str(exc.details["retry_after"])}
+    return error_response(exc.status_code, exc.code, exc.message, exc.details, headers=headers)
 
 
 async def _validation_error_handler(_request: Request, exc: Exception) -> JSONResponse:

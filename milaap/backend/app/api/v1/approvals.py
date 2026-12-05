@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from app.api.deps import CurrentUserDep, SessionDep, require_roles
+from app.core.rate_limit import enforce_rate_limit
 from app.models.enums import Role
 from app.schemas.auth import CurrentUser
 from app.schemas.common import Envelope
@@ -38,6 +39,7 @@ async def get_match_card(
 async def decide_match(
     candidate_id: uuid.UUID, payload: MatchDecisionIn, user: Lead, session: SessionDep
 ) -> Envelope[MatchDecisionOut]:
+    enforce_rate_limit(f"decision:user:{user.id}", capacity=20)
     return Envelope(data=await service.decide_match(session, user, candidate_id, payload))
 
 

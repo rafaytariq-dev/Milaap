@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/auth-context';
@@ -98,6 +98,11 @@ export function LoginPage() {
         <Button type="submit" loading={isSubmitting} loadingText="Signing in…">
           Sign in
         </Button>
+        <p className="text-center text-sm text-ink-muted">
+          <Link to="/about" className="text-accent-700 underline">
+            How Milaap works &amp; data privacy
+          </Link>
+        </p>
       </form>
     </main>
   );

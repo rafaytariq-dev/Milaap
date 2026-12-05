@@ -17,6 +17,7 @@ import {
 } from '../../components/ui';
 import { useCaseVerifications } from '../approvals/api';
 import { useCase, useCloseCase, useRevealPhone, useSendMessage, useUpdateCase } from './api';
+import { getToken } from '../../auth/token-store';
 import { AgentActivity } from './AgentActivity';
 import { MatchCandidates } from './MatchCandidates';
 import { CaseStatusChip } from './status';
@@ -51,7 +52,34 @@ export function CasePage() {
       <PageHeader
         title={item.case_no}
         description={`${item.source.toUpperCase()} report · ${live === 'live' ? 'Live' : 'Reconnecting…'}`}
-        actions={<CaseStatusChip status={item.status} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {canLead && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const base = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+                  const token = getToken();
+                  void fetch(`${base}/cases/${id}/run-log.md`, {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
+                  })
+                    .then((res) => res.blob())
+                    .then((blob) => {
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `run-log-${item.case_no}.md`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    });
+                }}
+              >
+                Download run log
+              </Button>
+            )}
+            <CaseStatusChip status={item.status} />
+          </div>
+        }
       />
       <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <div className="space-y-4">

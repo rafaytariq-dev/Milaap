@@ -74,10 +74,24 @@ Every boundary is enforced in Python (`app/agents/guards.py`, `app/agents/runtim
 - **Resilient fallback:** If Gemini fails (429/5xx/timeout), `ResilientModel` retries with
   backoff, tries Ollama (`qwen2.5:3b`), and for intake hands off to a deterministic rule-based
   extractor (`app/agents/intake/fallback.py`).
+- **Model budget & circuit breaker:** Cases are capped at `LLM_MAX_RUNS_PER_CASE_PER_HOUR` (6),
+  and total daily tokens are bounded by `LLM_DAILY_TOKEN_BUDGET` (500,000). Repeated 429s (3+)
+  or an exhausted daily budget open a 5-minute circuit breaker that routes directly to the
+  fallback provider.
+
+## 3. Inbound SMS Routing Matrix
+
+| Open case status | Action on inbound SMS | Job enqueued | New case? |
+| --- | --- | --- | --- |
+| *(none)* / `reunited` / `closed` | Creates new case + acknowledgement SMS | `intake.process`, `case.acknowledge` | Yes |
+| `received`, `needs_info` | Appends to thread | `intake.process` (debounced) | No |
+| `verifying` | Appends to thread, links to pending verification | `verify.process_reply` (debounced) | No |
+| `searching`, `no_match_watching`, `candidate_found`, `awaiting_approval`, `reunification_sent`, `escalated` | Appends to thread & updates timestamp | None | No |
+| `STOP` / `BAND` (any status) | Marks contact opted out, sends confirmation | `sms.send` (`confirm`) | No |
 
 ---
 
-## 3. What Humans Decide
+## 4. What Humans Decide
 
 - **Camp registration & private facts:** Volunteers and coordinators register found children at
   camps and record encrypted private facts (e.g., mother's name, younger sister's name).

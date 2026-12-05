@@ -43,6 +43,56 @@ export interface UserUpdateInput {
   is_active?: boolean;
 }
 
+export interface DeadJob {
+  id: string;
+  type: string;
+  attempts: number;
+  last_error: string | null;
+  created_at: string;
+}
+
+export interface AdminSystem {
+  jobs_by_status: Record<string, number>;
+  jobs_by_type: Record<string, number>;
+  dead_jobs: DeadJob[];
+  agent_activity_today: {
+    runs_by_agent_status: Record<string, Record<string, number>>;
+    fallback_count: number;
+    median_duration_ms: number | null;
+    tokens_today: number;
+    daily_token_budget: number;
+    circuit_open: boolean;
+    circuit_reason: string | null;
+  };
+  privacy_purge: {
+    last_run_at: string | null;
+    last_counts: Record<string, number> | null;
+  };
+  scripted_mode: boolean;
+}
+
+export interface HealthWithWorker {
+  status: 'ok' | 'degraded';
+  version: string;
+  environment: string;
+  database: { ok: boolean; latency_ms: number | null; error: string | null };
+  llm: {
+    provider: string;
+    model: string | null;
+    configured: boolean;
+    fallback_model: string;
+    reachable: boolean | null;
+  };
+  sms_gateway: { configured: boolean; test_page_enabled: boolean };
+  worker: {
+    enabled: boolean;
+    last_heartbeat: string | null;
+    queued: number;
+    running: number;
+    dead: number;
+  };
+}
+
 export interface UserFilters {
   role?: Role;
   camp_id?: string;
