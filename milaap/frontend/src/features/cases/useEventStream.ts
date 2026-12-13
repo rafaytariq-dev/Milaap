@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { getToken } from '../../auth/token-store';
 import { caseKeys } from './api';
 
+const API_BASE_URL: string =
+  import.meta.env.VITE_API_BASE_URL ||
+  'https://milaap-n2an.onrender.com/api/v1';;
+
 export type LiveState = 'live' | 'reconnecting';
 
 export interface StreamEventData {
@@ -32,7 +36,7 @@ export function useEventStream(
         controller = new AbortController();
         try {
           const query = caseId ? `?case_id=${encodeURIComponent(caseId)}` : '';
-          const response = await fetch(`/api/v1/events${query}`, {
+          const response = await fetch(`${API_BASE_URL}/events${query}`, {
             headers: { Authorization: `Bearer ${token}` },
             signal: controller.signal,
           });
