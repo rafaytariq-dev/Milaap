@@ -10,6 +10,7 @@ from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
+from app import __version__
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.db.session import dispose_engine, get_engine
@@ -50,6 +51,18 @@ async def test_health_reports_ok_against_neon(client: httpx.AsyncClient) -> None
     assert data["llm"]["configured"] is True
     assert data["llm"]["fallback_model"] == "qwen2.5:3b"
     assert data["sms_gateway"] == {"configured": False, "test_page_enabled": False}
+
+
+async def test_root_reports_api_status_and_docs_url(client: httpx.AsyncClient) -> None:
+    response = await client.get("/")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "message": "Welcome to Milaap API",
+        "status": "running",
+        "version": __version__,
+        "docs": "/api/v1/docs",
+    }
 
 
 async def test_request_id_from_client_is_echoed(client: httpx.AsyncClient) -> None:
