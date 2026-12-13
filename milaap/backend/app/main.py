@@ -117,6 +117,14 @@ def create_app() -> FastAPI:
         docs_url=f"{settings.api_prefix}/docs",
         redoc_url=None,
     )
+    @app.get("/")
+    async def root():
+    return {
+        "message": "Welcome to Milaap API",
+        "status": "running",
+        "version": "0.1.0",
+        "docs": "/docs"
+    }   
 
     app.middleware("http")(request_context_middleware)
     # Added last so it is outermost: preflight and error responses still get CORS headers.
