@@ -39,7 +39,9 @@ export function TestPhonePage() {
     },
   });
 
-  const disabled = outbox.error instanceof ApiError && outbox.error.status === 404;
+  const disabled =
+  outbox.error instanceof ApiError &&
+  (outbox.error.status === 404 || outbox.error.status === 403);
 
   return (
     <div className="space-y-5">
