@@ -131,8 +131,12 @@ def create_app() -> FastAPI:
     # Added last so it is outermost: preflight and error responses still get CORS headers.
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_credentials=False,
+        allow_origins=[
+                "http://localhost:3000",
+                "http://localhost:5173",
+                "https://milaap-frontend.onrender.com",
+        ],
+        allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID"],
