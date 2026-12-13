@@ -8,7 +8,9 @@
 
 import { clearToken, getToken, notifySessionExpired } from '../auth/token-store';
 
-const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+const API_BASE_URL: string =
+  import.meta.env.VITE_API_BASE_URL ||
+  'https://milaap-n2an.onrender.com/api/v1';
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
@@ -32,6 +34,9 @@ export interface PageResult<T> {
 }
 
 const LOGIN_PATH = '/auth/login';
+if (import.meta.env.PROD && !API_BASE_URL.startsWith('https://')) {
+  throw new Error('Production API URL must use HTTPS');
+}
 
 type QueryValue = string | number | boolean | null | undefined;
 
